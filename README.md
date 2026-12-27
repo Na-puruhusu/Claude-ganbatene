@@ -64,6 +64,7 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 1.20-1.20.4 版（コミット `08507bd`、配布元では「実験的」扱い）を同梱しています。
 
 - 変更点: `data/minecraft/dimension/1.json` を除外しました。
+- 変更点: 森林を減らすため、`condition/vegetation/v_vegetation.json` でバイオーム選択用の湿度を -0.25 しています（数値を 0 に近づけると森が増えます）。
 - ライセンス全文: `src/main/resources/META-INF/licenses/Epic-Terrain-LICENSE.txt`
 - この Mod を入れると、通常のワールドタイプ「デフォルト」の地形が置き換わります。必ず新規ワールドで使ってください。
 - 高さは y=-64〜768 です。
