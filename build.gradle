@@ -92,3 +92,38 @@ tasks.named('jar', Jar).configure {
         ])
     }
 }
+
+// ---- 同梱する地形 mod（公式の jar を改変せずに META-INF/jarjar へ入れる） ----
+def bundled = [
+    [name: 'tectonic', version: '3.0.17', file: 'tectonic-3.0.17-forge-1.20.1.jar',
+     url: 'https://cdn.modrinth.com/data/lWDHr9jE/versions/KLmvRxwh/tectonic-3.0.17-forge-1.20.1.jar',
+     sha1: '07bfe13bc1bd75a6277f3d62bf92a549b33067a9'],
+]
+
+def fetchBundled = tasks.register('fetchBundled') {
+    def outDir = layout.buildDirectory.dir('bundled').get().asFile
+    outputs.dir outDir
+    inputs.property 'bundled', bundled.toString()
+    doLast {
+        def dir = new File(outDir, 'META-INF/jarjar')
+        dir.mkdirs()
+        def jars = bundled.collect { dep ->
+            def target = new File(dir, dep.file)
+            new URL(dep.url).withInputStream { input -> target.bytes = input.bytes }
+            def actual = java.security.MessageDigest.getInstance('SHA-1').digest(target.bytes).encodeHex().toString()
+            if (actual != dep.sha1) throw new GradleException("checksum mismatch: ${dep.file} ${actual}")
+            [identifier: [group: 'maven.modrinth', artifact: dep.name],
+             version: [range: "[${dep.version},)", artifactVersion: dep.version],
+             path: "META-INF/jarjar/${dep.file}", isObfuscated: true]
+        }
+        new File(dir, 'metadata.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([jars: jars]))
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    from fetchBundled
+}
+
+tasks.named('jar', Jar).configure {
+    from 'THIRD_PARTY_NOTICES.txt'
+}

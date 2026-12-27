@@ -29,14 +29,24 @@ jobs:
       - name: Build mod
         run: gradle build --no-daemon --stacktrace
 
-      - name: Terrain smoke test
+      - name: Show bundled mod metadata
+        run: |
+          for f in build/bundled/META-INF/jarjar/*.jar; do
+            echo "== $f"; unzip -p "$f" META-INF/mods.toml; unzip -l "$f" | grep -iE 'licen|notice' || true
+          done
+
+      - name: Terrain smoke test (production server)
         env:
           TERRAIN_REPORT: "1"
         run: |
-          mkdir -p run
-          echo "eula=true" > run/eula.txt
-          printf '%s\n' 'level-type=examplemod\:war_terrain' 'level-seed=12345' 'max-tick-time=-1' 'online-mode=false' > run/server.properties
-          timeout 900 gradle runServer --no-daemon 2>&1 | tee server.log
+          mkdir -p server/mods && cd server
+          curl -sSfLO https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.28/forge-1.20.1-47.4.28-installer.jar
+          java -jar forge-1.20.1-47.4.28-installer.jar --installServer > install.log
+          cp "$(ls ../build/libs/*.jar | grep -v sources)" mods/
+          echo "eula=true" > eula.txt
+          printf '%s\n' 'level-seed=12345' 'max-tick-time=-1' 'online-mode=false' > server.properties
+          timeout 900 ./run.sh nogui 2>&1 | tee server.log
+          grep -iE 'tectonic|lithostitched' server.log | head -20 || true
           grep -A70 TERRAIN_REPORT server.log
 
       - name: Upload built jar

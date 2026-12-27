@@ -58,8 +58,8 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 - 初回ビルドは Forge / Minecraft の依存のダウンロードで時間がかかります。
 - `run/` 以下はゲームの実行データなので Git 管理しません（`.gitignore` 済み）。
 
-## 地形「戦場地形（平野と山地）」
+## 地形
 
-ワールド作成 → 「ワールド」タブ → ワールドタイプで「戦場地形（平野と山地）」を選びます。
-高さは y=-64〜448。数値の調整は `tools/gen_terrain.py` の「調整値」で行います。
-再生成: `python3 tools/gen_terrain.py src/main/resources/data/examplemod/worldgen/noise_settings/war_terrain.json`
+[Tectonic](https://modrinth.com/datapack/tectonic) 3.0.17（作者: Apollo、MIT License）を jar 内に同梱しています。
+通常のワールドタイプで作成すると適用されます。設定は Tectonic の設定ファイルで変更できます。
+ライセンス全文は `THIRD_PARTY_NOTICES.txt` を参照してください。
