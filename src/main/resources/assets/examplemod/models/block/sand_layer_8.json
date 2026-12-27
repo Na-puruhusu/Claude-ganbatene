@@ -65,7 +65,8 @@
           ],
           "cullface": "east"
         }
-      }
+      },
+      "shade": false
     }
   ]
 }

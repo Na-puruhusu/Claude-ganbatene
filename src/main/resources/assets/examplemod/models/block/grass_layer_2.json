@@ -4,9 +4,7 @@
   "textures": {
     "particle": "minecraft:block/dirt",
     "dirt": "minecraft:block/dirt",
-    "top": "minecraft:block/grass_block_top",
-    "side": "minecraft:block/grass_block_side",
-    "overlay": "minecraft:block/grass_block_side_overlay"
+    "top": "minecraft:block/grass_block_top"
   },
   "elements": [
     {
@@ -30,61 +28,7 @@
           "tintindex": 0
         },
         "north": {
-          "texture": "#side",
-          "uv": [
-            0,
-            12,
-            16,
-            16
-          ],
-          "cullface": "north"
-        },
-        "south": {
-          "texture": "#side",
-          "uv": [
-            0,
-            12,
-            16,
-            16
-          ],
-          "cullface": "south"
-        },
-        "west": {
-          "texture": "#side",
-          "uv": [
-            0,
-            12,
-            16,
-            16
-          ],
-          "cullface": "west"
-        },
-        "east": {
-          "texture": "#side",
-          "uv": [
-            0,
-            12,
-            16,
-            16
-          ],
-          "cullface": "east"
-        }
-      }
-    },
-    {
-      "from": [
-        0,
-        0,
-        0
-      ],
-      "to": [
-        16,
-        4,
-        16
-      ],
-      "faces": {
-        "north": {
-          "texture": "#overlay",
+          "texture": "#top",
           "uv": [
             0,
             12,
@@ -95,7 +39,7 @@
           "tintindex": 0
         },
         "south": {
-          "texture": "#overlay",
+          "texture": "#top",
           "uv": [
             0,
             12,
@@ -106,7 +50,7 @@
           "tintindex": 0
         },
         "west": {
-          "texture": "#overlay",
+          "texture": "#top",
           "uv": [
             0,
             12,
@@ -117,7 +61,7 @@
           "tintindex": 0
         },
         "east": {
-          "texture": "#overlay",
+          "texture": "#top",
           "uv": [
             0,
             12,
@@ -127,7 +71,8 @@
           "cullface": "east",
           "tintindex": 0
         }
-      }
+      },
+      "shade": false
     }
   ]
 }

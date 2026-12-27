@@ -54,16 +54,19 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
                            int[][] heights, int i, int j) {
         int height = heights[i][j];
         int sum = 0;
+        boolean uneven = false;
         for (int dx = -RADIUS; dx <= RADIUS; dx++) {
             for (int dz = -RADIUS; dz <= RADIUS; dz++) {
                 int other = heights[i + dx][j + dz];
                 if (Math.abs(other - height) > MAX_STEP) return false;
                 sum += other;
+                uneven |= other != height;
             }
         }
         int width = RADIUS * 2 + 1;
         int eighths = Math.round((sum / (float) (width * width) - height) * 8);
-        if (eighths == 0) return false;
+        // 平らな場所は触らない。斜面の中の段差0の列は、側面を草にするため厚さ8の層に置き換える
+        if (!uneven) return false;
 
         BlockState ground = level.getBlockState(pos.set(x, height - 1, z));
         Block layer = layerFor(ground);
@@ -72,7 +75,7 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         BlockState above = level.getBlockState(pos.set(x, height, z));
         if (above.is(Blocks.SNOW)) {
             // 雪原は、上に乗っている雪を厚くしてならす
-            if (eighths < 0) return false;
+            if (eighths <= 0) return false;
             int snow = Math.min(7, above.getValue(SnowLayerBlock.LAYERS) + eighths);
             level.setBlock(pos, above.setValue(SnowLayerBlock.LAYERS, snow), Block.UPDATE_CLIENTS);
             return true;
@@ -88,7 +91,7 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         } else {
             if (shortPlant) level.setBlock(pos.set(x, height, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             level.setBlock(pos.set(x, height - 1, z),
-                    layer.defaultBlockState().setValue(LayerBlock.LAYERS, Math.max(1, 8 + eighths)), Block.UPDATE_CLIENTS);
+                    layer.defaultBlockState().setValue(LayerBlock.LAYERS, Math.max(1, Math.min(8, 8 + eighths))), Block.UPDATE_CLIENTS);
         }
         return true;
     }
