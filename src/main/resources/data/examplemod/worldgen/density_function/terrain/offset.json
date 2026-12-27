@@ -1,0 +1,106 @@
+{
+  "type": "minecraft:flat_cache",
+  "argument": {
+    "type": "minecraft:cache_2d",
+    "argument": {
+      "type": "minecraft:spline",
+      "spline": {
+        "coordinate": "examplemod:terrain/region",
+        "points": [
+          {
+            "location": 0.02,
+            "value": {
+              "coordinate": "examplemod:terrain/river",
+              "points": [
+                {
+                  "location": -0.11,
+                  "value": -0.4375,
+                  "derivative": 0.0
+                },
+                {
+                  "location": -0.045,
+                  "value": -0.4609,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.0,
+                  "value": -0.5781,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.045,
+                  "value": -0.4609,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.11,
+                  "value": -0.4375,
+                  "derivative": 0.0
+                }
+              ]
+            },
+            "derivative": 0.0
+          },
+          {
+            "location": 0.18,
+            "value": {
+              "coordinate": "examplemod:terrain/ridge",
+              "points": [
+                {
+                  "location": -0.4,
+                  "value": -0.3906,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.0,
+                  "value": -0.0234,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.4,
+                  "value": -0.3906,
+                  "derivative": 0.0
+                }
+              ]
+            },
+            "derivative": 0.0
+          },
+          {
+            "location": 0.42,
+            "value": {
+              "coordinate": "examplemod:terrain/ridge",
+              "points": [
+                {
+                  "location": -0.55,
+                  "value": -0.1797,
+                  "derivative": 0.0
+                },
+                {
+                  "location": -0.22,
+                  "value": 0.4844,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.0,
+                  "value": 1.4219,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.22,
+                  "value": 0.4844,
+                  "derivative": 0.0
+                },
+                {
+                  "location": 0.55,
+                  "value": -0.1797,
+                  "derivative": 0.0
+                }
+              ]
+            },
+            "derivative": 0.0
+          }
+        ]
+      }
+    }
+  }
+}

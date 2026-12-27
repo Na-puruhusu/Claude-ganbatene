@@ -57,3 +57,9 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 - Forge 1.20.1 は **Java 17** でビルドします。
 - 初回ビルドは Forge / Minecraft の依存のダウンロードで時間がかかります。
 - `run/` 以下はゲームの実行データなので Git 管理しません（`.gitignore` 済み）。
+
+## 地形「戦場地形（平野と山地）」
+
+ワールド作成 → 「ワールド」タブ → ワールドタイプで「戦場地形（平野と山地）」を選びます。
+高さは y=-64〜448。数値の調整は `tools/gen_terrain.py` の「調整値」で行います。
+再生成: `python3 tools/gen_terrain.py src/main/resources/data/examplemod/worldgen/noise_settings/war_terrain.json`

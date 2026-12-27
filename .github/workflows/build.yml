@@ -29,6 +29,16 @@ jobs:
       - name: Build mod
         run: gradle build --no-daemon --stacktrace
 
+      - name: Terrain smoke test
+        env:
+          TERRAIN_REPORT: "1"
+        run: |
+          mkdir -p run
+          echo "eula=true" > run/eula.txt
+          printf '%s\n' 'level-type=examplemod\:war_terrain' 'level-seed=12345' 'max-tick-time=-1' 'online-mode=false' > run/server.properties
+          timeout 900 gradle runServer --no-daemon 2>&1 | tee server.log
+          grep -A70 TERRAIN_REPORT server.log
+
       - name: Upload built jar
         uses: actions/upload-artifact@v4
         with:
