@@ -1,9 +1,11 @@
 package com.example.examplemod;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraftforge.event.server.ServerStartedEvent;
@@ -21,6 +23,36 @@ public final class TerrainReport {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final int SIZE = 128;
     private static final int STEP = 128;
+
+    /** 低地の数か所を実際に生成して、層ブロックが敷かれたかを数える。 */
+    private static void reportLayers(ServerLevel level, int[] sortedHeights) {
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
+        RandomState random = level.getChunkSource().randomState();
+        int areas = 0;
+        for (int i = 0; i < SIZE * SIZE && areas < 3; i += 911) {
+            int x = (i % SIZE - SIZE / 2) * STEP;
+            int z = (i / SIZE - SIZE / 2) * STEP;
+            if (generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random) >= 100) continue;
+            areas++;
+            int layered = 0;
+            int columns = 0;
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (int cx = 0; cx < 4; cx++) {
+                for (int cz = 0; cz < 4; cz++) {
+                    LevelChunk chunk = level.getChunk((x >> 4) + cx, (z >> 4) + cz);
+                    for (int dx = 0; dx < 16; dx++) {
+                        for (int dz = 0; dz < 16; dz++) {
+                            int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx, dz);
+                            pos.set(chunk.getPos().getMinBlockX() + dx, top, chunk.getPos().getMinBlockZ() + dz);
+                            columns++;
+                            if (chunk.getBlockState(pos).getBlock() instanceof LayerBlock) layered++;
+                        }
+                    }
+                }
+            }
+            LOGGER.info("TERRAIN_REPORT layers at x={} z={}: {} of {} columns", x, z, layered, columns);
+        }
+    }
 
     @SubscribeEvent
     public static void onStarted(ServerStartedEvent event) {
@@ -64,6 +96,7 @@ public final class TerrainReport {
                 100 * water / n, 100 * flat / n, 100 * hill / n, 100 * mountain / n);
         LOGGER.info("TERRAIN_REPORT biomes={}", biomes);
         LOGGER.info("TERRAIN_REPORT map\n{}", map);
+        reportLayers(level, heights);
         server.halt(false);
     }
 }

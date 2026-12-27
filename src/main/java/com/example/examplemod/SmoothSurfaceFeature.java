@@ -1,0 +1,114 @@
+package com.example.examplemod;
+
+import com.mojang.serialization.Codec;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SnowLayerBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.feature.Feature;
+import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
+import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+
+/**
+ * 地表の段差を層ブロックでならす。周囲5x5の地面の高さの平均に、各列の表面を合わせる。
+ * 高さは地形生成時点のもの (OCEAN_FLOOR_WG) を使うので、木や隣のチャンクの加工に影響されにくい。
+ */
+public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
+    private static final int RADIUS = 2;
+    /** これより急な段差がある場所は崖とみなして触らない。 */
+    private static final int MAX_STEP = 2;
+
+    public SmoothSurfaceFeature(Codec<NoneFeatureConfiguration> codec) {
+        super(codec);
+    }
+
+    @Override
+    public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
+        WorldGenLevel level = context.level();
+        int startX = context.origin().getX() & ~15;
+        int startZ = context.origin().getZ() & ~15;
+
+        int size = 16 + RADIUS * 2;
+        int[][] heights = new int[size][size];
+        for (int x = 0; x < size; x++) {
+            for (int z = 0; z < size; z++) {
+                heights[x][z] = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,
+                        startX + x - RADIUS, startZ + z - RADIUS);
+            }
+        }
+
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        boolean changed = false;
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                changed |= smooth(level, pos, startX + x, startZ + z, heights, x + RADIUS, z + RADIUS);
+            }
+        }
+        return changed;
+    }
+
+    private boolean smooth(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z,
+                           int[][] heights, int i, int j) {
+        int height = heights[i][j];
+        int sum = 0;
+        for (int dx = -RADIUS; dx <= RADIUS; dx++) {
+            for (int dz = -RADIUS; dz <= RADIUS; dz++) {
+                int other = heights[i + dx][j + dz];
+                if (Math.abs(other - height) > MAX_STEP) return false;
+                sum += other;
+            }
+        }
+        int width = RADIUS * 2 + 1;
+        int eighths = Math.round((sum / (float) (width * width) - height) * 8);
+        if (eighths == 0) return false;
+
+        BlockState ground = level.getBlockState(pos.set(x, height - 1, z));
+        Block layer = layerFor(ground);
+        if (layer == null) return false;
+
+        BlockState above = level.getBlockState(pos.set(x, height, z));
+        if (above.is(Blocks.SNOW)) {
+            // 雪原は、上に乗っている雪を厚くしてならす
+            if (eighths < 0) return false;
+            int snow = Math.min(7, above.getValue(SnowLayerBlock.LAYERS) + eighths);
+            level.setBlock(pos, above.setValue(SnowLayerBlock.LAYERS, snow), Block.UPDATE_CLIENTS);
+            return true;
+        }
+        // 花や木がある列はそのまま。短い草だけは置き換える
+        boolean shortPlant = above.is(Blocks.GRASS) || above.is(Blocks.FERN) || above.is(Blocks.DEAD_BUSH);
+        if (!above.isAir() && !shortPlant) return false;
+        if (nextToFluid(level, pos, x, height, z)) return false;
+
+        if (eighths > 0) {
+            level.setBlock(pos.set(x, height, z),
+                    layer.defaultBlockState().setValue(LayerBlock.LAYERS, Math.min(7, eighths)), Block.UPDATE_CLIENTS);
+        } else {
+            if (shortPlant) level.setBlock(pos.set(x, height, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            level.setBlock(pos.set(x, height - 1, z),
+                    layer.defaultBlockState().setValue(LayerBlock.LAYERS, Math.max(1, 8 + eighths)), Block.UPDATE_CLIENTS);
+        }
+        return true;
+    }
+
+    private boolean nextToFluid(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int y, int z) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (!level.getFluidState(pos.set(x + dx, y - 1, z + dz)).isEmpty()) return true;
+            }
+        }
+        return false;
+    }
+
+    private static Block layerFor(BlockState ground) {
+        if (ground.is(Blocks.GRASS_BLOCK)) return ModContent.GRASS_LAYER.get();
+        if (ground.is(Blocks.DIRT) || ground.is(Blocks.COARSE_DIRT) || ground.is(Blocks.PODZOL)) {
+            return ModContent.DIRT_LAYER.get();
+        }
+        if (ground.is(Blocks.SAND)) return ModContent.SAND_LAYER.get();
+        if (ground.is(Blocks.RED_SAND)) return ModContent.RED_SAND_LAYER.get();
+        return null;
+    }
+}

@@ -22,6 +22,7 @@ public class ExampleMod {
     public ExampleMod() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         modEventBus.addListener(this::commonSetup);
+        ModContent.register(modEventBus);
 
         MinecraftForge.EVENT_BUS.register(this);
     }

@@ -68,3 +68,8 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 - ライセンス全文: `src/main/resources/META-INF/licenses/Epic-Terrain-LICENSE.txt`
 - この Mod を入れると、通常のワールドタイプ「デフォルト」の地形が置き換わります。必ず新規ワールドで使ってください。
 - 高さは y=-64〜768 です。
+
+## 地表の層ブロック
+
+草・土・砂・赤い砂を8段階の厚さに分けた層ブロックを、地形生成時に段差へ敷いて地面をならします
+（`SmoothSurfaceFeature.java`）。雪原では雪の厚さでならします。崖、水辺、花や木のある場所は変えません。

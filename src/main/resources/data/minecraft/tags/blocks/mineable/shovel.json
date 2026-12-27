@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "examplemod:grass_layer",
+    "examplemod:dirt_layer",
+    "examplemod:sand_layer",
+    "examplemod:red_sand_layer"
+  ]
+}
