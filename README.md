@@ -58,8 +58,12 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 - 初回ビルドは Forge / Minecraft の依存のダウンロードで時間がかかります。
 - `run/` 以下はゲームの実行データなので Git 管理しません（`.gitignore` 済み）。
 
-## 地形
+## 地形（Epic Terrain を同梱）
 
-[Tectonic](https://modrinth.com/datapack/tectonic) 3.0.17（作者: Apollo、MIT License）を jar 内に同梱しています。
-通常のワールドタイプで作成すると適用されます。設定は Tectonic の設定ファイルで変更できます。
-ライセンス全文は `THIRD_PARTY_NOTICES.txt` を参照してください。
+地形生成には [Epic-Terrain](https://github.com/wonderfulaichen/Epic-Terrain)（MIT License, Copyright (c) 2025 wonderfulaichen）の
+1.20-1.20.4 版（コミット `08507bd`、配布元では「実験的」扱い）を同梱しています。
+
+- 変更点: `data/minecraft/dimension/1.json` を除外しました。
+- ライセンス全文: `src/main/resources/META-INF/licenses/Epic-Terrain-LICENSE.txt`
+- この Mod を入れると、通常のワールドタイプ「デフォルト」の地形が置き換わります。必ず新規ワールドで使ってください。
+- 高さは y=-64〜768 です。

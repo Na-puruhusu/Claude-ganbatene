@@ -9,6 +9,7 @@ displayName = "${mod_name}"
 authors = "${mod_authors}"
 description = '''
 ${mod_description}
+Terrain: Epic-Terrain (MIT) by wonderfulaichen.
 '''
 
 [[dependencies.${mod_id}]]
