@@ -5,7 +5,7 @@
     "argument1": {
       "type": "minecraft:shifted_noise",
       "noise": "minecraft:continentalness",
-      "xz_scale": 0.25,
+      "xz_scale": 0.125,
       "y_scale": 0,
       "shift_x": 0,
       "shift_y": 0,

@@ -5,7 +5,7 @@
     "argument1": {
       "type": "minecraft:shifted_noise",
       "noise": "etn:e/1",
-      "xz_scale": 0.3,
+      "xz_scale": 0.15,
       "y_scale": 0,
       "shift_x": -3,
       "shift_y": 0,

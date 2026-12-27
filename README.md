@@ -65,6 +65,8 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 
 - 変更点: `data/minecraft/dimension/1.json` を除外しました。
 - 変更点: 森林を減らすため、`condition/vegetation/v_vegetation.json` でバイオーム選択用の湿度を -0.25 しています（数値を 0 に近づけると森が増えます）。
+- 変更点: なだらかにするため、地形とバイオームのノイズを横に2倍へ広げています（`xz_scale` を半分）。
+- 変更点: 池やくぼみを減らすため、地下水（aquifer）を無効化し、地表付近の洞窟と峡谷を抑えています。
 - ライセンス全文: `src/main/resources/META-INF/licenses/Epic-Terrain-LICENSE.txt`
 - この Mod を入れると、通常のワールドタイプ「デフォルト」の地形が置き換わります。必ず新規ワールドで使ってください。
 - 高さは y=-64〜768 です。
@@ -72,4 +74,4 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 ## 地表の層ブロック
 
 草・土・砂・赤い砂を8段階の厚さに分けた層ブロックを、地形生成時に段差へ敷いて地面をならします
-（`SmoothSurfaceFeature.java`）。雪原では雪の厚さでならします。崖、水辺、花や木のある場所は変えません。
+（`SmoothSurfaceFeature.java`）。雪原では雪の厚さでならします。崖、水辺、木のある場所は変えません。花と草は消してならします。

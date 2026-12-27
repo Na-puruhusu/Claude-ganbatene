@@ -41,15 +41,7 @@
                       "input": "minecraft:overworld/sloped_cheese",
                       "min_inclusive": -1000000,
                       "max_exclusive": 1.5625,
-                      "when_in_range": {
-                        "type": "minecraft:min",
-                        "argument1": "minecraft:overworld/sloped_cheese",
-                        "argument2": {
-                          "type": "minecraft:mul",
-                          "argument1": 5,
-                          "argument2": "minecraft:overworld/caves/entrances"
-                        }
-                      },
+                      "when_in_range": "minecraft:overworld/sloped_cheese",
                       "when_out_of_range": {
                         "type": "minecraft:max",
                         "argument1": {
@@ -123,5 +115,12 @@
       }
     }
   },
-  "argument2": "minecraft:overworld/caves/noodle"
+  "argument2": {
+    "type": "minecraft:range_choice",
+    "input": "minecraft:overworld/sloped_cheese",
+    "min_inclusive": -1000000.0,
+    "max_exclusive": 0.16,
+    "when_in_range": 64.0,
+    "when_out_of_range": "minecraft:overworld/caves/noodle"
+  }
 }

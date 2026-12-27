@@ -2,9 +2,11 @@ package com.example.examplemod;
 
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -13,13 +15,13 @@ import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 /**
- * 地表の段差を層ブロックでならす。周囲5x5の地面の高さの平均に、各列の表面を合わせる。
+ * 地表の段差を層ブロックでならす。周囲7x7の地面の高さの平均に、各列の表面を合わせる。
  * 高さは地形生成時点のもの (OCEAN_FLOOR_WG) を使うので、木や隣のチャンクの加工に影響されにくい。
  */
 public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
-    private static final int RADIUS = 2;
+    private static final int RADIUS = 3;
     /** これより急な段差がある場所は崖とみなして触らない。 */
-    private static final int MAX_STEP = 2;
+    private static final int MAX_STEP = 3;
 
     public SmoothSurfaceFeature(Codec<NoneFeatureConfiguration> codec) {
         super(codec);
@@ -80,20 +82,30 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
             level.setBlock(pos, above.setValue(SnowLayerBlock.LAYERS, snow), Block.UPDATE_CLIENTS);
             return true;
         }
-        // 花や木がある列はそのまま。短い草だけは置き換える
-        boolean shortPlant = above.is(Blocks.GRASS) || above.is(Blocks.FERN) || above.is(Blocks.DEAD_BUSH);
-        if (!above.isAir() && !shortPlant) return false;
+        // 花と草は消してならす。木や作物などがある列はそのまま
+        boolean plant = isRemovablePlant(above);
+        if (!above.isAir() && !plant) return false;
         if (nextToFluid(level, pos, x, height, z)) return false;
 
+        if (plant && above.getBlock() instanceof DoublePlantBlock) {
+            // 背の高い植物は上半分を先に消す
+            level.setBlock(pos.set(x, height + 1, z), Blocks.AIR.defaultBlockState(),
+                    Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
         if (eighths > 0) {
             level.setBlock(pos.set(x, height, z),
                     layer.defaultBlockState().setValue(LayerBlock.LAYERS, Math.min(7, eighths)), Block.UPDATE_CLIENTS);
         } else {
-            if (shortPlant) level.setBlock(pos.set(x, height, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            if (plant) level.setBlock(pos.set(x, height, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             level.setBlock(pos.set(x, height - 1, z),
                     layer.defaultBlockState().setValue(LayerBlock.LAYERS, Math.max(1, Math.min(8, 8 + eighths))), Block.UPDATE_CLIENTS);
         }
         return true;
+    }
+
+    private static boolean isRemovablePlant(BlockState state) {
+        return state.is(BlockTags.FLOWERS) || state.is(Blocks.GRASS) || state.is(Blocks.TALL_GRASS)
+                || state.is(Blocks.FERN) || state.is(Blocks.LARGE_FERN) || state.is(Blocks.DEAD_BUSH);
     }
 
     private boolean nextToFluid(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int y, int z) {

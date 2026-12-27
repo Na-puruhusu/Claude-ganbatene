@@ -3,7 +3,7 @@
   "argument": {
     "type": "minecraft:shifted_noise",
     "noise": "etn:e/e_tectonic",
-    "xz_scale": 1,
+    "xz_scale": 0.5,
     "y_scale": 0,
     "shift_x": 0,
     "shift_y": {

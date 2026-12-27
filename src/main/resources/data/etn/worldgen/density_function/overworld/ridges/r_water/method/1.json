@@ -3,7 +3,7 @@
   "argument": {
     "type": "minecraft:noise",
     "noise": "etn:ridge",
-    "xz_scale": 0.2,
+    "xz_scale": 0.1,
     "y_scale": 0
   }
 }
