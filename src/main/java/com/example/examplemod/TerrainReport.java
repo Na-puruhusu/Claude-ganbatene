@@ -76,7 +76,7 @@ public final class TerrainReport {
                         .unwrapKey().map(k -> k.location().getPath()).orElse("?");
                 biomes.merge(biome, 1, Integer::sum);
                 if (ix % 2 == 0 && iz % 2 == 0) {
-                    map.append(y < 63 ? '~' : y < 100 ? '.' : y < 180 ? '+' : y < 320 ? '#' : 'A');
+                    map.append(y < 63 ? '~' : y < 100 ? '.' : y < 160 ? '+' : y < 260 ? '#' : 'A');
                 }
             }
             if (iz % 2 == 0) map.append('\n');
@@ -85,7 +85,7 @@ public final class TerrainReport {
         for (int y : heights) {
             if (y < 63) water++;
             else if (y < 100) flat++;
-            else if (y < 200) hill++;
+            else if (y < 160) hill++;
             else mountain++;
         }
         Arrays.sort(heights);

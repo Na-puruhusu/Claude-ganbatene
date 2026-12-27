@@ -7,5 +7,17 @@
     "to_value": -1.5,
     "to_y": 768
   },
-  "argument2": "minecraft:overworld/offset"
+  "argument2": {
+    "type": "minecraft:min",
+    "argument1": "minecraft:overworld/offset",
+    "argument2": {
+      "type": "minecraft:add",
+      "argument1": -0.47235,
+      "argument2": {
+        "type": "minecraft:mul",
+        "argument1": 0.5,
+        "argument2": "minecraft:overworld/offset"
+      }
+    }
+  }
 }
