@@ -46,7 +46,9 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         boolean changed = false;
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                if (rocky(level, pos, startX + x, startZ + z, heights, x + RADIUS, z + RADIUS)) {
+                boolean steep = rocky(level, pos, startX + x, startZ + z, heights, x + RADIUS, z + RADIUS);
+                mix(level, pos, startX + x, startZ + z, heights[x + RADIUS][z + RADIUS]);
+                if (steep) {
                     changed = true;
                     continue;
                 }
@@ -81,6 +83,28 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
             level.setBlock(pos.set(x, height, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         }
         return true;
+    }
+
+    /** 地表の1ブロックを、遠景と同じ決め方で混ぜる。 */
+    private void mix(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z, int height) {
+        BlockState ground = level.getBlockState(pos.set(x, height - 1, z));
+        String base = ground.is(Blocks.GRASS_BLOCK) ? "grass_block" : ground.is(Blocks.STONE) ? "stone"
+                : ground.is(Blocks.SNOW_BLOCK) ? "snow_block" : null;
+        if (base == null) return;
+        String picked = SurfaceMix.pick(base, level.getSeed(), x, height, z);
+        if (picked.equals(base)) return;
+        Block block = switch (picked) {
+            case "coarse_dirt" -> Blocks.COARSE_DIRT;
+            case "gravel" -> level.getBlockState(pos.set(x, height - 2, z)).isAir() ? null : Blocks.GRAVEL;
+            case "andesite" -> Blocks.ANDESITE;
+            case "tuff" -> Blocks.TUFF;
+            default -> Blocks.STONE;
+        };
+        if (block == null) return;
+        // 草を岩に変えるのは、上に何も生えていない場所だけ
+        if (block != Blocks.COARSE_DIRT && base.equals("grass_block")
+                && !level.getBlockState(pos.set(x, height, z)).isAir()) return;
+        level.setBlock(pos.set(x, height - 1, z), block.defaultBlockState(), Block.UPDATE_CLIENTS);
     }
 
     private boolean smooth(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z,

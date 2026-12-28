@@ -199,6 +199,14 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                     heights[i][j + 1] - heights[i][j]));
         }
 
+        /** 0(明るい)〜6(暗い)。 */
+        int shade(int x, int z) {
+            int i = index(x - originX);
+            int j = index(z - originZ);
+            double fall = (heights[i][j] - heights[i + 1][j]) + (heights[i][j] - heights[i][j + 1]);
+            return (int) Math.max(0, Math.min(6, fall * 0.8));
+        }
+
         Holder<Biome> biome(int x, int z) {
             return biomes[index(x - originX + STEP / 2)][index(z - originZ + STEP / 2)];
         }
@@ -285,7 +293,10 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                 int z = originZ + (relZ << detail);
                 int height = samples.height(x, z);
                 Holder<Biome> biome = samples.biome(x, z);
-                String surface = surfaceBlock(biome, path(biome), x, height, z, samples.slope(x, z));
+                String surface = SurfaceMix.pick(surfaceBlock(biome, path(biome), x, height, z, samples.slope(x, z)),
+                        level.getSeed(), x, height, z);
+                // 北西から光が当たる想定で、反対向きの斜面を暗くする
+                int shade = samples.shade(x, z);
                 Column column = new Column(biomeWrapper(biome));
                 Tree tree = samples.tree(x, z);
                 if (tree != null && tree.top > height) {
@@ -296,9 +307,9 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                     column.down(SEA_LEVEL, "air", 15);
                     column.down(height, "water", 15);
                 } else {
-                    column.down(height, "air", 15);
+                    column.down(height, "air", 15 - shade);
                 }
-                column.down(height - 1, surface, 15);
+                column.down(height - 1, surface, 15 - shade);
                 column.down(level.getMinBuildHeight(), "stone", 0);
                 data.setApiDataPointColumn(relX, relZ, EDhApiWorldGenerationStep.SURFACE, column.points);
             }
