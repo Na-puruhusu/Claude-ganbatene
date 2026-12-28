@@ -8,6 +8,7 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
@@ -61,6 +62,7 @@ public final class TerrainReport {
 
     private static final Set<ChunkPos> LOADED = ConcurrentHashMap.newKeySet();
     private static int ticks;
+    private static boolean finished;
 
     @SubscribeEvent
     public static void onChunkLoad(ChunkEvent.Load event) {
@@ -74,9 +76,17 @@ public final class TerrainReport {
     @SubscribeEvent
     public static void onTick(TickEvent.ServerTickEvent event) {
         if (System.getenv("TERRAIN_REPORT") == null || event.phase != TickEvent.Phase.END) return;
-        if (++ticks != 1200) return;
-        reportChunks(event.getServer().overworld());
-        run(event.getServer());
+        ticks++;
+        MinecraftServer server = event.getServer();
+        if (ticks == 1200) {
+            reportChunks(server.overworld());
+            // /pregen の検査: スポーンから離れた場所を半径8で生成させる
+            server.getCommands().performPrefixedCommand(
+                    server.createCommandSourceStack().withPosition(new Vec3(4000, 100, 4000)), "pregen start 8");
+        } else if (ticks > 1200 && !Pregen.isRunning() && !finished) {
+            finished = true;
+            run(server);
+        }
     }
 
     /** スポーンから何チャンク離れた所まで読み込まれたか。通常はスポーン周辺の半径12前後。 */
