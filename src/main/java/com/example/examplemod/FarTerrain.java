@@ -199,12 +199,12 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                     heights[i][j + 1] - heights[i][j]));
         }
 
-        /** 0(明るい)〜6(暗い)。 */
+        /** 0(明るい)〜3(暗い)。 */
         int shade(int x, int z) {
             int i = index(x - originX);
             int j = index(z - originZ);
             double fall = (heights[i][j] - heights[i + 1][j]) + (heights[i][j] - heights[i][j + 1]);
-            return (int) Math.max(0, Math.min(6, fall * 0.8));
+            return (int) Math.max(0, Math.min(3, fall * 0.4));
         }
 
         Holder<Biome> biome(int x, int z) {
@@ -293,8 +293,10 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                 int z = originZ + (relZ << detail);
                 int height = samples.height(x, z);
                 Holder<Biome> biome = samples.biome(x, z);
-                String surface = SurfaceMix.pick(surfaceBlock(biome, path(biome), x, height, z, samples.slope(x, z)),
-                        level.getSeed(), x, height, z);
+                int slope = samples.slope(x, z);
+                String base = surfaceBlock(biome, path(biome), x, height, z, slope);
+                String surface = SurfaceMix.pick(base, level.getSeed(), x, height, z, slope,
+                        SurfaceMix.gully(random, x, z));
                 // 北西から光が当たる想定で、反対向きの斜面を暗くする
                 int shade = samples.shade(x, z);
                 Column column = new Column(biomeWrapper(biome));
@@ -310,10 +312,24 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                     column.down(height, "air", 15 - shade);
                 }
                 column.down(height - 1, surface, 15 - shade);
+                if (base.equals("stone") && height >= SEA_LEVEL) {
+                    strata(column, x, height - 1, z, 15 - shade);
+                }
                 column.down(level.getMinBuildHeight(), "stone", 0);
                 data.setApiDataPointColumn(relX, relZ, EDhApiWorldGenerationStep.SURFACE, column.points);
             }
         }
+    }
+
+    /** 岩場の側面に見える部分の地層。同じ岩が続く区間はまとめる。 */
+    private void strata(Column column, int x, int top, int z, int skyLight) {
+        String current = null;
+        for (int y = top - 1; y >= top - 12; y--) {
+            String name = SurfaceMix.pick("stone", level.getSeed(), x, y + 1, z, 100, 1);
+            if (current != null && !current.equals(name)) column.down(y + 1, current, skyLight);
+            current = name;
+        }
+        column.down(top - 12, current, skyLight);
     }
 
     @Override

@@ -47,8 +47,10 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 boolean steep = rocky(level, pos, startX + x, startZ + z, heights, x + RADIUS, z + RADIUS);
-                mix(level, pos, startX + x, startZ + z, heights[x + RADIUS][z + RADIUS]);
+                double slope = slope(heights, x + RADIUS, z + RADIUS);
+                mix(level, pos, startX + x, startZ + z, heights[x + RADIUS][z + RADIUS], slope);
                 if (steep) {
+                    strata(level, pos, startX + x, startZ + z, heights[x + RADIUS][z + RADIUS]);
                     changed = true;
                     continue;
                 }
@@ -58,13 +60,36 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         return changed;
     }
 
+    /** 4ブロックあたりの段差。斜め向きの斜面も拾えるように、2方向を合成する。 */
+    private static double slope(int[][] heights, int i, int j) {
+        return Math.hypot(heights[i + 2][j] - heights[i - 2][j], heights[i][j + 2] - heights[i][j - 2]);
+    }
+
+    /** 崖の側面に見える部分にも地層を入れる。 */
+    private void strata(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z, int height) {
+        for (int depth = 2; depth <= 6; depth++) {
+            if (!level.getBlockState(pos.set(x, height - depth, z)).is(Blocks.STONE)) continue;
+            // 側面には草や砂利を置かない (slope と gully に大きい値を渡す)
+            Block block = rock(SurfaceMix.pick("stone", level.getSeed(), x, height - depth + 1, z, 100, 1));
+            if (block != Blocks.STONE) {
+                level.setBlock(pos.set(x, height - depth, z), block.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
+    private static Block rock(String name) {
+        return switch (name) {
+            case "andesite" -> Blocks.ANDESITE;
+            case "diorite" -> Blocks.DIORITE;
+            case "tuff" -> Blocks.TUFF;
+            default -> Blocks.STONE;
+        };
+    }
+
     /** 急斜面(4ブロックで7段以上)は、草や土を岩肌にする。遠景の色の決め方と合わせている。 */
     private boolean rocky(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z,
                           int[][] heights, int i, int j) {
-        // 斜め向きの斜面も拾えるように、2方向を合成する
-        double slope = Math.hypot(heights[i + 2][j] - heights[i - 2][j],
-                heights[i][j + 2] - heights[i][j - 2]);
-        if (slope <= 5.5) return false;
+        if (slope(heights, i, j) <= 5.5) return false;
         int height = heights[i][j];
         for (int depth = 1; depth <= 6; depth++) {
             BlockState state = level.getBlockState(pos.set(x, height - depth, z));
@@ -86,19 +111,19 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /** 地表の1ブロックを、遠景と同じ決め方で混ぜる。 */
-    private void mix(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z, int height) {
+    private void mix(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z, int height, double slope) {
         BlockState ground = level.getBlockState(pos.set(x, height - 1, z));
         String base = ground.is(Blocks.GRASS_BLOCK) ? "grass_block" : ground.is(Blocks.STONE) ? "stone"
                 : ground.is(Blocks.SNOW_BLOCK) ? "snow_block" : null;
         if (base == null) return;
-        String picked = SurfaceMix.pick(base, level.getSeed(), x, height, z);
+        double gully = SurfaceMix.gully(level.getLevel().getChunkSource().randomState(), x, z);
+        String picked = SurfaceMix.pick(base, level.getSeed(), x, height, z, slope, gully);
         if (picked.equals(base)) return;
         Block block = switch (picked) {
             case "coarse_dirt" -> Blocks.COARSE_DIRT;
             case "gravel" -> level.getBlockState(pos.set(x, height - 2, z)).isAir() ? null : Blocks.GRAVEL;
-            case "andesite" -> Blocks.ANDESITE;
-            case "tuff" -> Blocks.TUFF;
-            default -> Blocks.STONE;
+            case "grass_block" -> level.getBlockState(pos.set(x, height, z)).isAir() ? Blocks.GRASS_BLOCK : null;
+            default -> rock(picked);
         };
         if (block == null) return;
         // 草を岩に変えるのは、上に何も生えていない場所だけ
