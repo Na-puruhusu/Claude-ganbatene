@@ -10,6 +10,7 @@ authors = "${mod_authors}"
 description = '''
 ${mod_description}
 Terrain: Epic-Terrain (MIT) by wonderfulaichen.
+Includes Distant Horizons (LGPL-3.0) by the Distant Horizons team.
 '''
 
 [[dependencies.${mod_id}]]

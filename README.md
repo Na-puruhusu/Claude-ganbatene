@@ -72,6 +72,14 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 - この Mod を入れると、通常のワールドタイプ「デフォルト」の地形が置き換わります。必ず新規ワールドで使ってください。
 - 軽量化のため、高さを y=-64〜448 にし、y=90 より上の地形の高さを半分にしています。
 
+## 遠景の描画（Distant Horizons を同梱）
+
+[Distant Horizons](https://modrinth.com/mod/distanthorizons) 3.4.1（LGPL-3.0-only）の配布 jar を、改変せずに同梱しています。
+
+- ソースコード: https://gitlab.com/distant-horizons-team/distant-horizons
+- ライセンス全文: `META-INF/licenses/Distant-Horizons-LGPL-3.0.txt` と `GPL-3.0.txt`
+- Distant Horizons を別に `mods` へ入れないでください。Oculus は併用しない想定です。
+
 ## チャンクの事前生成
 
 | コマンド | 内容 |

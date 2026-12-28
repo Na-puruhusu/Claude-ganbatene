@@ -91,3 +91,36 @@ tasks.named('jar', Jar).configure {
         ])
     }
 }
+
+// ---- 同梱する mod（配布元の jar を改変せずに META-INF/jarjar へ入れる） ----
+def bundled = [
+    [name: 'distanthorizons', versionId: 'OyenP0BB', version: '3.4.1-1.20.1'],
+]
+
+def fetchBundled = tasks.register('fetchBundled') {
+    def outDir = layout.buildDirectory.dir('bundled').get().asFile
+    outputs.dir outDir
+    inputs.property 'bundled', bundled.toString()
+    doLast {
+        def dir = new File(outDir, 'META-INF/jarjar')
+        dir.mkdirs()
+        def jars = bundled.collect { dep ->
+            def info = new groovy.json.JsonSlurper().parseText(
+                    new URL("https://api.modrinth.com/v2/version/${dep.versionId}").getText('UTF-8'))
+            def file = info.files.find { it.primary } ?: info.files[0]
+            def target = new File(dir, file.filename)
+            new URL(file.url).withInputStream { input -> target.bytes = input.bytes }
+            def actual = java.security.MessageDigest.getInstance('SHA-512').digest(target.bytes).encodeHex().toString()
+            if (actual != file.hashes.sha512) throw new GradleException("checksum mismatch: ${file.filename}")
+            logger.lifecycle("bundled ${file.filename} sha512=${actual}")
+            [identifier: [group: 'maven.modrinth', artifact: dep.name],
+             version: [range: "[${dep.version},)", artifactVersion: dep.version],
+             path: "META-INF/jarjar/${file.filename}", isObfuscated: true]
+        }
+        new File(dir, 'metadata.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([jars: jars]))
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    from fetchBundled
+}

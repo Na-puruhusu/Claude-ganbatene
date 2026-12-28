@@ -29,6 +29,12 @@ jobs:
       - name: Build mod
         run: gradle build --no-daemon --stacktrace
 
+      - name: Show bundled mod metadata
+        run: |
+          for f in build/bundled/META-INF/jarjar/*.jar; do
+            echo "== $f"; unzip -p "$f" META-INF/mods.toml; unzip -l "$f" | grep -iE 'licen|notice|lgpl' || true
+          done
+
       - name: Terrain smoke test (production server)
         env:
           TERRAIN_REPORT: "1"
@@ -40,6 +46,7 @@ jobs:
           echo "eula=true" > eula.txt
           printf '%s\n' 'level-seed=12345' 'max-tick-time=-1' 'online-mode=false' > server.properties
           timeout 900 ./run.sh nogui 2>&1 | tee server.log
+          grep -iE 'distant ?horizons' server.log | head -20 || true
           grep -A70 TERRAIN_REPORT server.log
 
       - name: Upload built jar
