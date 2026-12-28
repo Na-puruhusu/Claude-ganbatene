@@ -112,7 +112,7 @@ public final class FarTerrain implements IDhApiWorldGenerator {
     }
 
     private static String surfaceBlock(Holder<Biome> biome, String name, int x, int y, int z, int slope) {
-        if (slope > 6) return "stone";
+        if (slope > 5) return "stone";
         if (name.contains("badlands")) return "red_sand";
         if (name.equals("desert") || name.contains("beach")) return "sand";
         if (name.startsWith("stony") || name.contains("gravelly")) return "stone";
@@ -195,8 +195,8 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         int slope(int x, int z) {
             int i = index(x - originX);
             int j = index(z - originZ);
-            return (int) Math.max(Math.abs(heights[i + 1][j] - heights[i][j]),
-                    Math.abs(heights[i][j + 1] - heights[i][j]));
+            return (int) Math.ceil(Math.hypot(heights[i + 1][j] - heights[i][j],
+                    heights[i][j + 1] - heights[i][j]));
         }
 
         Holder<Biome> biome(int x, int z) {

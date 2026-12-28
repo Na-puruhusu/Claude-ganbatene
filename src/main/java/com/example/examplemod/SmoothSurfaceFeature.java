@@ -59,11 +59,12 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
     /** 急斜面(4ブロックで7段以上)は、草や土を岩肌にする。遠景の色の決め方と合わせている。 */
     private boolean rocky(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z,
                           int[][] heights, int i, int j) {
-        int slope = Math.max(Math.abs(heights[i + 2][j] - heights[i - 2][j]),
-                Math.abs(heights[i][j + 2] - heights[i][j - 2]));
-        if (slope <= 6) return false;
+        // 斜め向きの斜面も拾えるように、2方向を合成する
+        double slope = Math.hypot(heights[i + 2][j] - heights[i - 2][j],
+                heights[i][j + 2] - heights[i][j - 2]);
+        if (slope <= 5.5) return false;
         int height = heights[i][j];
-        for (int depth = 1; depth <= 4; depth++) {
+        for (int depth = 1; depth <= 6; depth++) {
             BlockState state = level.getBlockState(pos.set(x, height - depth, z));
             if (state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT)
                     || state.is(Blocks.PODZOL)) {
