@@ -32,7 +32,7 @@ public final class ModContent {
             DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE, ExampleMod.MODID);
 
     static {
-        DENSITY_TYPES.register("carve", () -> CarveFunction.CODEC.codec().codec());
+        DENSITY_TYPES.register("carve", () -> CarveFunction.CODEC.codec());
     }
 
     private static final List<RegistryObject<Item>> LAYER_ITEMS = new ArrayList<>();
