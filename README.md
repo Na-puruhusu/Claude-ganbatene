@@ -91,7 +91,7 @@ DH がチャンクを作って遠景を用意する代わりに、地形の式�
 
 ## 地形の立体感
 
-- 丘と山の斜面に、沢と支尾根を刻んでいます(`examplemod/worldgen/density_function/gullies.json`)。
+- 丘と山の斜面に、沢と支尾根を刻んでいます(`CarveFunction.java`。深さは `DEPTH` と `DEPTH_SMALL`)。
 - 地表の土、砂利、安山岩、まだら雪などを混ぜています(`SurfaceMix.java`、近景と遠景で共通)。
 - 遠景は、斜面の向きに応じて暗くしています(`FarTerrain` の `shade`)。影を出すシェーダーを入れるときは外します。
 

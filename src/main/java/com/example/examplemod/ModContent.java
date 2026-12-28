@@ -1,5 +1,6 @@
 package com.example.examplemod;
 
+import com.mojang.serialization.Codec;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -7,6 +8,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
@@ -25,6 +27,13 @@ public final class ModContent {
             DeferredRegister.create(ForgeRegistries.ITEMS, ExampleMod.MODID);
     private static final DeferredRegister<Feature<?>> FEATURES =
             DeferredRegister.create(Registries.FEATURE, ExampleMod.MODID);
+
+    private static final DeferredRegister<Codec<? extends DensityFunction>> DENSITY_TYPES =
+            DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE, ExampleMod.MODID);
+
+    static {
+        DENSITY_TYPES.register("carve", () -> CarveFunction.CODEC.codec().codec());
+    }
 
     private static final List<RegistryObject<Item>> LAYER_ITEMS = new ArrayList<>();
 
@@ -51,6 +60,7 @@ public final class ModContent {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         FEATURES.register(bus);
+        DENSITY_TYPES.register(bus);
         bus.addListener(ModContent::addToTabs);
     }
 

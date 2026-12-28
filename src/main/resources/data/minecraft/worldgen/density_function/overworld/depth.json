@@ -8,12 +8,73 @@
     "to_y": 768
   },
   "argument2": {
-    "type": "minecraft:add",
-    "argument1": "examplemod:height_base",
-    "argument2": {
-      "type": "minecraft:mul",
-      "argument1": -1.0,
-      "argument2": "examplemod:gullies"
+    "type": "minecraft:flat_cache",
+    "argument": {
+      "type": "minecraft:cache_2d",
+      "argument": {
+        "type": "examplemod:carve",
+        "input": {
+          "type": "minecraft:min",
+          "argument1": {
+            "type": "minecraft:min",
+            "argument1": {
+              "type": "minecraft:add",
+              "argument1": {
+                "type": "minecraft:min",
+                "argument1": "minecraft:overworld/offset",
+                "argument2": {
+                  "type": "minecraft:add",
+                  "argument1": -0.47235,
+                  "argument2": {
+                    "type": "minecraft:mul",
+                    "argument1": 0.5,
+                    "argument2": "minecraft:overworld/offset"
+                  }
+                }
+              },
+              "argument2": "examplemod:mountains"
+            },
+            "argument2": {
+              "type": "minecraft:add",
+              "argument1": 0.2766,
+              "argument2": {
+                "type": "minecraft:mul",
+                "argument1": 0.35,
+                "argument2": {
+                  "type": "minecraft:add",
+                  "argument1": {
+                    "type": "minecraft:min",
+                    "argument1": "minecraft:overworld/offset",
+                    "argument2": {
+                      "type": "minecraft:add",
+                      "argument1": -0.47235,
+                      "argument2": {
+                        "type": "minecraft:mul",
+                        "argument1": 0.5,
+                        "argument2": "minecraft:overworld/offset"
+                      }
+                    }
+                  },
+                  "argument2": "examplemod:mountains"
+                }
+              }
+            }
+          },
+          "argument2": 0.75
+        },
+        "gully": {
+          "type": "minecraft:noise",
+          "noise": "examplemod:gully",
+          "xz_scale": 1.0,
+          "y_scale": 0.0
+        },
+        "gully_small": {
+          "type": "minecraft:noise",
+          "noise": "examplemod:gully_small",
+          "xz_scale": 1.0,
+          "y_scale": 0.0
+        }
+      }
     }
   }
 }
