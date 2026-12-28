@@ -47,6 +47,7 @@ jobs:
           printf '%s\n' 'level-seed=12345' 'max-tick-time=-1' 'online-mode=false' > server.properties
           timeout 900 ./run.sh nogui 2>&1 | tee server.log
           grep -iE 'distant ?horizons' server.log | head -20 || true
+          grep 遠景の簡易生成 server.log || true
           grep -A70 TERRAIN_REPORT server.log
 
       - name: Upload built jar

@@ -124,3 +124,10 @@ def fetchBundled = tasks.register('fetchBundled') {
 tasks.named('jar', Jar).configure {
     from fetchBundled
 }
+
+// 遠景の簡易生成が使う DH の API (実行時は同梱した jar が使われる)
+dependencies {
+    compileOnly files("$buildDir/bundled/META-INF/jarjar/DistantHorizons-3.4.1-1.20.1-fabric-forge.jar") {
+        builtBy fetchBundled
+    }
+}

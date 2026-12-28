@@ -23,6 +23,7 @@ public class ExampleMod {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
         modEventBus.addListener(this::commonSetup);
         ModContent.register(modEventBus);
+        FarTerrain.init();
 
         MinecraftForge.EVENT_BUS.register(this);
     }

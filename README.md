@@ -80,6 +80,14 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 - ライセンス全文: `META-INF/licenses/Distant-Horizons-LGPL-3.0.txt` と `GPL-3.0.txt`
 - Distant Horizons を別に `mods` へ入れないでください。Oculus は併用しない想定です。
 
+### 遠景の簡易生成（`FarTerrain.java`）
+
+DH がチャンクを作って遠景を用意する代わりに、地形の式から高さを直接計算して渡します。
+
+- 地表の色はバイオームと傾斜から決め、森には簡単な形の木を置きます（実際の木の位置とは一致しません）。
+- 村などの構造物、地表の洞穴は遠景に出ません。近づいて本物のチャンクができると置き換わります。
+- 高さの式の定数は `noise_settings/overworld.json` と `depth.json` に合わせています。地形の高さを変えたら `surfaceHeight` も直してください。
+
 ## チャンクの事前生成
 
 | コマンド | 内容 |

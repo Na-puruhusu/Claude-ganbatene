@@ -19,6 +19,11 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import com.seibel.distanthorizons.api.objects.data.IDhApiFullDataSource;
+
+import java.util.List;
+import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
@@ -87,6 +92,7 @@ public final class TerrainReport {
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "pregen speed 12");
         } else if (ticks > 1200 && !Pregen.isRunning() && !finished) {
             finished = true;
+            reportFarTerrain(server.overworld());
             run(server);
         }
     }
@@ -103,6 +109,86 @@ public final class TerrainReport {
         }
         LOGGER.info("TERRAIN_REPORT chunks loaded={} farther_than_13={} max_distance={} now_loaded={}",
                 LOADED.size(), far, max, level.getChunkSource().getLoadedChunksCount());
+    }
+
+    /** 遠景の簡易生成を検査する: 本物の地形との高さのずれと、速さ。 */
+    private static void reportFarTerrain(ServerLevel level) {
+        FarTerrain far = FarTerrain.registered;
+        if (far == null) {
+            LOGGER.error("TERRAIN_REPORT far: not registered");
+            return;
+        }
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
+        RandomState random = level.getChunkSource().randomState();
+        double sum = 0;
+        double signed = 0;
+        int within4 = 0;
+        int count = 400;
+        for (int i = 0; i < count; i++) {
+            int x = (i % 20 - 10) * 730 + 13;
+            int z = (i / 20 - 10) * 730 + 7;
+            double error = far.surfaceHeight(x, z)
+                    - generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
+            sum += Math.abs(error);
+            signed += error;
+            if (Math.abs(error) <= 4) within4++;
+        }
+        LOGGER.info("TERRAIN_REPORT far height: mean_abs={} mean={} within4={}%",
+                sum / count, signed / count, 100 * within4 / count);
+        try {
+            // DH 内部の入れ物を使って、実際の生成処理を通す
+            Class<?> pos = Class.forName("com.seibel.distanthorizons.core.pos.DhSectionPos");
+            Class<?> source = Class.forName(
+                    "com.seibel.distanthorizons.core.dataObjects.fullData.sources.FullDataSourceV2");
+            var encode = pos.getMethod("encode", byte.class, int.class, int.class);
+            var create = source.getMethod("createEmpty", long.class);
+            var validate = source.getMethod("setRunApiSetterValidation", boolean.class);
+            int sections = 64;
+            long start = System.nanoTime();
+            for (int i = 0; i < sections; i++) {
+                int sx = 40 + i % 8;
+                int sz = 40 + i / 8;
+                Object data = create.invoke(null, (long) encode.invoke(null, (byte) 6, sx, sz));
+                validate.invoke(data, true);
+                far.generateLod(sx * 4, sz * 4, sx, sz, (byte) 0, (IDhApiFullDataSource) data,
+                        null, new DirectExecutor(), d -> { }).join();
+            }
+            LOGGER.info("TERRAIN_REPORT far speed: {} chunks in {} ms (1 thread)",
+                    sections * 16, (System.nanoTime() - start) / 1_000_000);
+        } catch (Throwable e) {
+            LOGGER.error("TERRAIN_REPORT far failed", e);
+        }
+    }
+
+    private static final class DirectExecutor extends AbstractExecutorService {
+        @Override
+        public void execute(Runnable command) {
+            command.run();
+        }
+
+        @Override
+        public void shutdown() {
+        }
+
+        @Override
+        public List<Runnable> shutdownNow() {
+            return List.of();
+        }
+
+        @Override
+        public boolean isShutdown() {
+            return false;
+        }
+
+        @Override
+        public boolean isTerminated() {
+            return false;
+        }
+
+        @Override
+        public boolean awaitTermination(long timeout, TimeUnit unit) {
+            return true;
+        }
     }
 
     private static void run(MinecraftServer server) {
