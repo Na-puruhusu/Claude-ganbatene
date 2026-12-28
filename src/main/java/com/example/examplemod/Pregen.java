@@ -23,8 +23,12 @@ import java.util.List;
 public final class Pregen {
     private static final TicketType<ChunkPos> TICKET =
             TicketType.create(ExampleMod.MODID + "_pregen", Comparator.comparingLong(ChunkPos::toLong));
-    /** 同時に生成を頼む数。増やすと速いが重くなる。 */
-    private static final int IN_FLIGHT = 8;
+    // 同時に生成を頼む数は、重さを見ながら自動で増減する
+    private static final int START_IN_FLIGHT = 4;
+    private static final int MIN_IN_FLIGHT = 2;
+    private static final int MAX_IN_FLIGHT = 48;
+    /** 何tickごとに重さを判定するか (40tick = 約2秒)。 */
+    private static final int WINDOW = 40;
 
     private static Job job;
 
@@ -38,6 +42,11 @@ public final class Pregen {
         final long startMillis = System.currentTimeMillis();
         long lastReportMillis = startMillis;
         int done;
+        int inFlight = START_IN_FLIGHT;
+        int windowTicks;
+        long windowStartNanos;
+        long tickStartNanos;
+        long workNanos;
         // 中心から外へ広がる正方形の輪の上の現在位置
         int ring;
         int index;
@@ -118,7 +127,12 @@ public final class Pregen {
 
     @SubscribeEvent
     public static void onTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || job == null) return;
+        if (job == null) return;
+        if (event.phase == TickEvent.Phase.START) {
+            job.tickStartNanos = System.nanoTime();
+            return;
+        }
+        adjust(job);
 
         Iterator<ChunkPos> iterator = job.pending.iterator();
         while (iterator.hasNext()) {
@@ -129,7 +143,7 @@ public final class Pregen {
                 job.done++;
             }
         }
-        while (job.pending.size() < IN_FLIGHT) {
+        while (job.pending.size() < job.inFlight) {
             ChunkPos pos = job.next();
             if (pos == null) break;
             job.level.getChunkSource().addRegionTicket(TICKET, pos, 0, pos);
@@ -144,6 +158,34 @@ public final class Pregen {
             job.lastReportMillis = now;
             say(job.source, progress(job));
         }
+    }
+
+    /**
+     * 約2秒ごとに、tickの間隔(50msを超えると遅れている)、tick内の処理時間、メモリの空きを見て調整する。
+     * 余裕があれば少しずつ増やし、重ければ大きく減らす。
+     */
+    private static void adjust(Job current) {
+        long now = System.nanoTime();
+        if (current.windowStartNanos == 0) {
+            current.windowStartNanos = now;
+            return;
+        }
+        if (current.tickStartNanos != 0) current.workNanos += now - current.tickStartNanos;
+        if (++current.windowTicks < WINDOW) return;
+
+        double interval = (now - current.windowStartNanos) / 1.0e6 / WINDOW;
+        double work = current.workNanos / 1.0e6 / WINDOW;
+        Runtime runtime = Runtime.getRuntime();
+        double memory = (double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory();
+
+        if (interval > 60 || work > 45 || memory > 0.92) {
+            current.inFlight = Math.max(MIN_IN_FLIGHT, current.inFlight / 2);
+        } else if (interval < 53 && work < 30 && memory < 0.85) {
+            current.inFlight = Math.min(MAX_IN_FLIGHT, current.inFlight + 4);
+        }
+        current.windowStartNanos = now;
+        current.workNanos = 0;
+        current.windowTicks = 0;
     }
 
     @SubscribeEvent
@@ -162,7 +204,7 @@ public final class Pregen {
         long elapsed = (System.currentTimeMillis() - current.startMillis) / 1000;
         String rest = current.done == 0 ? "計算中" : time(elapsed * (current.total - current.done) / current.done);
         return "事前生成 " + (100L * current.done / current.total) + "% (" + current.done + "/" + current.total
-                + ") 残り約" + rest;
+                + ") 残り約" + rest + " 同時生成数" + current.inFlight;
     }
 
     private static String time(long seconds) {
