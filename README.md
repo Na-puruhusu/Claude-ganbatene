@@ -70,7 +70,8 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 - 変更点: 生成を軽くするため、地形を計算する横の間隔を2倍にしています（`size_horizontal` = 2）。
 - ライセンス全文: `src/main/resources/META-INF/licenses/Epic-Terrain-LICENSE.txt`
 - この Mod を入れると、通常のワールドタイプ「デフォルト」の地形が置き換わります。必ず新規ワールドで使ってください。
-- 軽量化のため、高さを y=-64〜448 にし、y=90 より上の地形の高さを半分にしています。
+- 追加: 一部の地域に、切り立った尾根の山脈を足しています（`examplemod/worldgen/density_function/mountains.json`）。
+- 高さは y=-64〜576 です。軽量化のため、y=90 より上の地形の高さを半分にしています。
 
 ## 遠景の描画（Distant Horizons を同梱）
 

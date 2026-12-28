@@ -9,15 +9,23 @@
   },
   "argument2": {
     "type": "minecraft:min",
-    "argument1": "minecraft:overworld/offset",
-    "argument2": {
+    "argument1": {
       "type": "minecraft:add",
-      "argument1": -0.47235,
-      "argument2": {
-        "type": "minecraft:mul",
-        "argument1": 0.5,
-        "argument2": "minecraft:overworld/offset"
-      }
-    }
+      "argument1": {
+        "type": "minecraft:min",
+        "argument1": "minecraft:overworld/offset",
+        "argument2": {
+          "type": "minecraft:add",
+          "argument1": -0.47235,
+          "argument2": {
+            "type": "minecraft:mul",
+            "argument1": 0.5,
+            "argument2": "minecraft:overworld/offset"
+          }
+        }
+      },
+      "argument2": "examplemod:mountains"
+    },
+    "argument2": 0.6779
   }
 }

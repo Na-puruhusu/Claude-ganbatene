@@ -46,10 +46,40 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
         boolean changed = false;
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
+                if (rocky(level, pos, startX + x, startZ + z, heights, x + RADIUS, z + RADIUS)) {
+                    changed = true;
+                    continue;
+                }
                 changed |= smooth(level, pos, startX + x, startZ + z, heights, x + RADIUS, z + RADIUS);
             }
         }
         return changed;
+    }
+
+    /** 急斜面(4ブロックで7段以上)は、草や土を岩肌にする。遠景の色の決め方と合わせている。 */
+    private boolean rocky(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z,
+                          int[][] heights, int i, int j) {
+        int slope = Math.max(Math.abs(heights[i + 2][j] - heights[i - 2][j]),
+                Math.abs(heights[i][j + 2] - heights[i][j - 2]));
+        if (slope <= 6) return false;
+        int height = heights[i][j];
+        for (int depth = 1; depth <= 4; depth++) {
+            BlockState state = level.getBlockState(pos.set(x, height - depth, z));
+            if (state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT)
+                    || state.is(Blocks.PODZOL)) {
+                level.setBlock(pos, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        // 支えを失った草花を消す
+        BlockState above = level.getBlockState(pos.set(x, height, z));
+        if (isRemovablePlant(above)) {
+            if (above.getBlock() instanceof DoublePlantBlock) {
+                level.setBlock(pos.set(x, height + 1, z), Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            level.setBlock(pos.set(x, height, z), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        return true;
     }
 
     private boolean smooth(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z,

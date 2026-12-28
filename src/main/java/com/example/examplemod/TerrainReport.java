@@ -135,6 +135,23 @@ public final class TerrainReport {
         }
         LOGGER.info("TERRAIN_REPORT far height: mean_abs={} mean={} within4={}%",
                 sum / count, signed / count, 100 * within4 / count);
+        // 傾斜の分布: 緩い(1ブロックあたり0.2以下)場所と急な(1以上=45度)場所の割合
+        int gentle = 0;
+        int steep = 0;
+        double highest = 0;
+        int samples = 0;
+        for (int x = -8000; x < 8000; x += 80) {
+            for (int z = -8000; z < 8000; z += 80) {
+                double h = far.surfaceHeight(x, z);
+                double slope = Math.hypot(far.surfaceHeight(x + 4, z) - h, far.surfaceHeight(x, z + 4) - h) / 4;
+                if (slope <= 0.2) gentle++;
+                if (slope >= 1.0) steep++;
+                highest = Math.max(highest, h);
+                samples++;
+            }
+        }
+        LOGGER.info("TERRAIN_REPORT far slope: gentle={}% steep={}% highest={}",
+                100.0 * gentle / samples, 100.0 * steep / samples, highest);
         try {
             // DH 内部の入れ物を使って、実際の生成処理を通す
             Class<?> pos = Class.forName("com.seibel.distanthorizons.core.pos.DhSectionPos");
