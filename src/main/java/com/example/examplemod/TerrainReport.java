@@ -8,11 +8,16 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
-import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
 
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.ChunkEvent;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
@@ -54,10 +59,41 @@ public final class TerrainReport {
         }
     }
 
+    private static final Set<ChunkPos> LOADED = ConcurrentHashMap.newKeySet();
+    private static int ticks;
+
     @SubscribeEvent
-    public static void onStarted(ServerStartedEvent event) {
+    public static void onChunkLoad(ChunkEvent.Load event) {
         if (System.getenv("TERRAIN_REPORT") == null) return;
-        MinecraftServer server = event.getServer();
+        if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
+            LOADED.add(event.getChunk().getPos());
+        }
+    }
+
+    /** 起動してから1分ほど動かして、水の流れなどで読み込みが広がらないかを見る。 */
+    @SubscribeEvent
+    public static void onTick(TickEvent.ServerTickEvent event) {
+        if (System.getenv("TERRAIN_REPORT") == null || event.phase != TickEvent.Phase.END) return;
+        if (++ticks != 1200) return;
+        reportChunks(event.getServer().overworld());
+        run(event.getServer());
+    }
+
+    /** スポーンから何チャンク離れた所まで読み込まれたか。通常はスポーン周辺の半径12前後。 */
+    private static void reportChunks(ServerLevel level) {
+        ChunkPos spawn = new ChunkPos(level.getSharedSpawnPos());
+        int far = 0;
+        int max = 0;
+        for (ChunkPos chunk : LOADED) {
+            int distance = spawn.getChessboardDistance(chunk);
+            max = Math.max(max, distance);
+            if (distance > 13) far++;
+        }
+        LOGGER.info("TERRAIN_REPORT chunks loaded={} farther_than_13={} max_distance={} now_loaded={}",
+                LOADED.size(), far, max, level.getChunkSource().getLoadedChunksCount());
+    }
+
+    private static void run(MinecraftServer server) {
         ServerLevel level = server.overworld();
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         RandomState random = level.getChunkSource().randomState();
