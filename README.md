@@ -66,7 +66,7 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 - 変更点: `data/minecraft/dimension/1.json` を除外しました。
 - 変更点: 森林を減らすため、`condition/vegetation/v_vegetation.json` でバイオーム選択用の湿度を -0.25 しています（数値を 0 に近づけると森が増えます）。
 - 変更点: なだらかにするため、地形とバイオームのノイズを横に2倍へ広げています（`xz_scale` を半分）。
-- 変更点: 池やくぼみを減らすため、地下水（aquifer）を無効化し、地表付近の洞窟と峡谷を抑えています。
+- 変更点: 池やくぼみを減らすため、地表付近の洞窟と峡谷を抑えています。
 - 変更点: 生成を軽くするため、地形を計算する横の間隔を2倍にしています（`size_horizontal` = 2）。
 - ライセンス全文: `src/main/resources/META-INF/licenses/Epic-Terrain-LICENSE.txt`
 - この Mod を入れると、通常のワールドタイプ「デフォルト」の地形が置き換わります。必ず新規ワールドで使ってください。
