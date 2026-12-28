@@ -23,12 +23,13 @@ import java.util.List;
 public final class Pregen {
     private static final TicketType<ChunkPos> TICKET =
             TicketType.create(ExampleMod.MODID + "_pregen", Comparator.comparingLong(ChunkPos::toLong));
-    // 同時に生成を頼む数は、重さを見ながら自動で増減する
-    private static final int START_IN_FLIGHT = 4;
-    private static final int MIN_IN_FLIGHT = 2;
-    private static final int MAX_IN_FLIGHT = 48;
-    /** 何tickごとに重さを判定するか (40tick = 約2秒)。 */
-    private static final int WINDOW = 40;
+    // 同時に生成を頼む数は、最初の約10秒で候補を試して決める
+    private static final int[] CANDIDATES = {8, 16, 32, 48};
+    /** 始めた直後は速さが安定しないので、測らずに待つ時間。 */
+    private static final long WARMUP_MILLIS = 2_000;
+    private static final long TRIAL_MILLIS = 2_000;
+    /** 手動で指定できる上限。 */
+    private static final int MAX_IN_FLIGHT = 64;
 
     private static Job job;
 
@@ -42,11 +43,14 @@ public final class Pregen {
         final long startMillis = System.currentTimeMillis();
         long lastReportMillis = startMillis;
         int done;
-        int inFlight = START_IN_FLIGHT;
-        int windowTicks;
-        long windowStartNanos;
-        long tickStartNanos;
-        long workNanos;
+        int inFlight = CANDIDATES[0];
+        // trial は -1 が準備中、CANDIDATES.length 以上が測定終了
+        int trial = -1;
+        long trialStartMillis = startMillis;
+        int trialStartDone;
+        int trialTicks;
+        final double[] speeds = new double[CANDIDATES.length];
+        final boolean[] heavy = new boolean[CANDIDATES.length];
         // 中心から外へ広がる正方形の輪の上の現在位置
         int ring;
         int index;
@@ -106,6 +110,12 @@ public final class Pregen {
                     }
                     return 1;
                 }))
+                .then(Commands.literal("speed")
+                        .then(Commands.argument("count", IntegerArgumentType.integer(1, MAX_IN_FLIGHT))
+                                .executes(context -> {
+                                    speed(context.getSource(), IntegerArgumentType.getInteger(context, "count"));
+                                    return 1;
+                                })))
                 .then(Commands.literal("status").executes(context -> {
                     say(context.getSource(), job == null ? "事前生成は動いていません。" : progress(job));
                     return 1;
@@ -121,18 +131,24 @@ public final class Pregen {
                 + "ゲームを一時停止すると生成も止まります。");
     }
 
+    /** 同時生成数を手動で変える。測定中なら測定は打ち切る。 */
+    private static void speed(CommandSourceStack source, int count) {
+        if (job == null) {
+            say(source, "事前生成は動いていません。開始してから指定してください。");
+            return;
+        }
+        job.inFlight = count;
+        job.trial = CANDIDATES.length;
+        say(source, "同時生成数を" + count + "にしました。");
+    }
+
     static boolean isRunning() {
         return job != null;
     }
 
     @SubscribeEvent
     public static void onTick(TickEvent.ServerTickEvent event) {
-        if (job == null) return;
-        if (event.phase == TickEvent.Phase.START) {
-            job.tickStartNanos = System.nanoTime();
-            return;
-        }
-        adjust(job);
+        if (event.phase != TickEvent.Phase.END || job == null) return;
 
         Iterator<ChunkPos> iterator = job.pending.iterator();
         while (iterator.hasNext()) {
@@ -151,6 +167,7 @@ public final class Pregen {
         }
 
         long now = System.currentTimeMillis();
+        if (job.done < job.total) benchmark(job, now);
         if (job.done >= job.total) {
             say(job.source, "事前生成が終わりました。" + job.total + "チャンク、" + time((now - job.startMillis) / 1000));
             job = null;
@@ -160,32 +177,48 @@ public final class Pregen {
         }
     }
 
-    /**
-     * 約2秒ごとに、tickの間隔(50msを超えると遅れている)、tick内の処理時間、メモリの空きを見て調整する。
-     * 余裕があれば少しずつ増やし、重ければ大きく減らす。
-     */
-    private static void adjust(Job current) {
-        long now = System.nanoTime();
-        if (current.windowStartNanos == 0) {
-            current.windowStartNanos = now;
+    /** 各候補を2秒ずつ試して、速くて重くなりすぎない値に固定する。 */
+    private static void benchmark(Job current, long now) {
+        if (current.trial >= CANDIDATES.length) return;
+        current.trialTicks++;
+        long elapsed = now - current.trialStartMillis;
+        if (elapsed < (current.trial < 0 ? WARMUP_MILLIS : TRIAL_MILLIS)) return;
+
+        if (current.trial >= 0) {
+            Runtime runtime = Runtime.getRuntime();
+            double memory = (double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory();
+            current.speeds[current.trial] = (current.done - current.trialStartDone) * 1000.0 / elapsed;
+            // 1刻みは通常50ミリ秒。平均60を超えるか、メモリがほぼ満杯なら重すぎる
+            current.heavy[current.trial] = (double) elapsed / current.trialTicks > 60 || memory > 0.92;
+        }
+        current.trial++;
+        current.trialStartMillis = now;
+        current.trialStartDone = current.done;
+        current.trialTicks = 0;
+        if (current.trial < CANDIDATES.length) {
+            current.inFlight = CANDIDATES[current.trial];
             return;
         }
-        if (current.tickStartNanos != 0) current.workNanos += now - current.tickStartNanos;
-        if (++current.windowTicks < WINDOW) return;
 
-        double interval = (now - current.windowStartNanos) / 1.0e6 / WINDOW;
-        double work = current.workNanos / 1.0e6 / WINDOW;
-        Runtime runtime = Runtime.getRuntime();
-        double memory = (double) (runtime.totalMemory() - runtime.freeMemory()) / runtime.maxMemory();
-
-        if (interval > 60 || work > 45 || memory > 0.92) {
-            current.inFlight = Math.max(MIN_IN_FLIGHT, current.inFlight / 2);
-        } else if (interval < 53 && work < 30 && memory < 0.85) {
-            current.inFlight = Math.min(MAX_IN_FLIGHT, current.inFlight + 4);
+        double best = 0;
+        for (int i = 0; i < CANDIDATES.length; i++) {
+            if (!current.heavy[i]) best = Math.max(best, current.speeds[i]);
         }
-        current.windowStartNanos = now;
-        current.workNanos = 0;
-        current.windowTicks = 0;
+        // 最速の9割以上出る値の中で、いちばん小さい(軽い)もの。全部重ければ最小値
+        int chosen = CANDIDATES[0];
+        StringBuilder detail = new StringBuilder();
+        boolean found = false;
+        for (int i = 0; i < CANDIDATES.length; i++) {
+            if (!found && !current.heavy[i] && current.speeds[i] >= best * 0.9) {
+                chosen = CANDIDATES[i];
+                found = true;
+            }
+            detail.append(String.format("%s%d=毎秒%.1f%s", i == 0 ? "" : ", ",
+                    CANDIDATES[i], current.speeds[i], current.heavy[i] ? "(重い)" : ""));
+        }
+        current.inFlight = chosen;
+        say(current.source, "測定結果: " + detail + " → 同時生成数" + chosen
+                + "に固定します。変更は /pregen speed <数>");
     }
 
     @SubscribeEvent

@@ -82,7 +82,9 @@ public final class TerrainReport {
             reportChunks(server.overworld());
             // /pregen の検査: スポーンから離れた場所を半径8で生成させる
             server.getCommands().performPrefixedCommand(
-                    server.createCommandSourceStack().withPosition(new Vec3(4000, 100, 4000)), "pregen start 8");
+                    server.createCommandSourceStack().withPosition(new Vec3(4000, 100, 4000)), "pregen start 12");
+        } else if (ticks == 1600 && Pregen.isRunning()) {
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "pregen speed 12");
         } else if (ticks > 1200 && !Pregen.isRunning() && !finished) {
             finished = true;
             run(server);
