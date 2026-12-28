@@ -93,6 +93,7 @@ public final class TerrainReport {
         } else if (ticks > 1200 && !Pregen.isRunning() && !finished) {
             finished = true;
             reportFarTerrain(server.overworld());
+            reportWater(server.overworld());
             run(server);
         }
     }
@@ -175,6 +176,39 @@ public final class TerrainReport {
         } catch (Throwable e) {
             LOGGER.error("TERRAIN_REPORT far failed", e);
         }
+    }
+
+    /** 山や丘を実際に生成して、海面より上にある水源を数える。泉を除けば、ほぼ0が正しい。 */
+    private static void reportWater(ServerLevel level) {
+        FarTerrain far = FarTerrain.registered;
+        if (far == null) return;
+        int areas = 0;
+        long total = 0;
+        int highest = 0;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < 4000 && areas < 24; i++) {
+            int x = (i % 63 - 31) * 517;
+            int z = (i / 63 - 31) * 517;
+            if (far.surfaceHeight(x, z) < 130) continue;
+            areas++;
+            for (int cx = 0; cx < 3; cx++) {
+                for (int cz = 0; cz < 3; cz++) {
+                    LevelChunk chunk = level.getChunk((x >> 4) + cx, (z >> 4) + cz);
+                    for (int dx = 0; dx < 16; dx++) {
+                        for (int dz = 0; dz < 16; dz++) {
+                            for (int y = 64; y < level.getMaxBuildHeight(); y++) {
+                                pos.set(chunk.getPos().getMinBlockX() + dx, y, chunk.getPos().getMinBlockZ() + dz);
+                                if (chunk.getFluidState(pos).isSource()) {
+                                    total++;
+                                    highest = Math.max(highest, y);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        LOGGER.info("TERRAIN_REPORT water above sea: sources={} highest={} areas={}", total, highest, areas);
     }
 
     private static final class DirectExecutor extends AbstractExecutorService {
