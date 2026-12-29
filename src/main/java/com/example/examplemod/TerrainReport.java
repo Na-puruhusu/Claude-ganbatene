@@ -47,8 +47,6 @@ public final class TerrainReport {
             areas++;
             int layered = 0;
             int columns = 0;
-            int plants = 0;
-            int bushes = 0;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (int cx = 0; cx < 4; cx++) {
                 for (int cz = 0; cz < 4; cz++) {
@@ -58,17 +56,11 @@ public final class TerrainReport {
                             int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, dx, dz);
                             pos.set(chunk.getPos().getMinBlockX() + dx, top, chunk.getPos().getMinBlockZ() + dz);
                             columns++;
-                            var above = chunk.getBlockState(pos.above());
-                            if (above.is(net.minecraft.world.level.block.Blocks.GRASS)
-                                    || above.is(net.minecraft.world.level.block.Blocks.FERN)
-                                    || above.is(net.minecraft.world.level.block.Blocks.TALL_GRASS)) plants++;
-                            if (chunk.getBlockState(pos).is(net.minecraft.tags.BlockTags.LEAVES)) bushes++;
                             if (chunk.getBlockState(pos).getBlock() instanceof LayerBlock) layered++;
                         }
                     }
                 }
             }
-            LOGGER.info("TERRAIN_REPORT scenery: plants={} leaves_top={}", plants, bushes);
             LOGGER.info("TERRAIN_REPORT layers at x={} z={}: {} of {} columns", x, z, layered, columns);
         }
     }

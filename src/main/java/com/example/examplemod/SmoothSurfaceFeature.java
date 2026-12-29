@@ -57,7 +57,6 @@ public class SmoothSurfaceFeature extends Feature<NoneFeatureConfiguration> {
                 changed |= smooth(level, pos, startX + x, startZ + z, heights, x + RADIUS, z + RADIUS);
             }
         }
-        Scenery.place(level, context.random(), startX, startZ, heights, RADIUS);
         return changed;
     }
 

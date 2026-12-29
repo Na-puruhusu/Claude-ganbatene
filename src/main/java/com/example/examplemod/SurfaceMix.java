@@ -51,7 +51,7 @@ final class SurfaceMix {
     }
 
     /** -1〜1 のなめらかな乱数。 */
-    static double noise(long seed, int x, int z, int size) {
+    private static double noise(long seed, int x, int z, int size) {
         int cx = Math.floorDiv(x, size);
         int cz = Math.floorDiv(z, size);
         double fx = fade(Math.floorMod(x, size) / (double) size);
