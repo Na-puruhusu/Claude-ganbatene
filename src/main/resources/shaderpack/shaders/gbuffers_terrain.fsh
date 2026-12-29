@@ -22,6 +22,8 @@ void main() {
     if (color.a < alphaTestRef) discard;
     vec3 sun = sunDirection();
     vec3 n = normalize(normal);
-    vec3 albedo = varyGrass(color.rgb * tint.rgb, playerPos + cameraPosition, n);
+    vec3 base = color.rgb * tint.rgb;
+    vec3 albedo = varyGrass(base, playerPos + cameraPosition);
+    n = smoothSteps(n, base, length(playerPos));
     outColor = vec4(lightSurface(albedo, n, lmcoord, tint.a, shadowAt(playerPos, n), sun), color.a);
 }

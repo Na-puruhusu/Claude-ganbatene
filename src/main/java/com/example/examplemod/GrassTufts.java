@@ -30,12 +30,18 @@ import java.util.Map;
  */
 @Mod.EventBusSubscriber(modid = ExampleMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class GrassTufts {
-    private static final ResourceLocation GRASS = new ResourceLocation("betterfoliage", "block/better_grass");
-    private static final ModelProperty<Boolean> TUFT = new ModelProperty<>();
+    private static final int VARIANTS = 4;
+    private static final ModelProperty<Integer> TUFT = new ModelProperty<>();
 
     @SubscribeEvent
     public static void register(ModelEvent.RegisterAdditional event) {
-        event.register(GRASS);
+        for (int i = 0; i < VARIANTS; i++) {
+            event.register(variant(i));
+        }
+    }
+
+    private static ResourceLocation variant(int index) {
+        return new ResourceLocation(ExampleMod.MODID, "block/tuft_" + index);
     }
 
     @SubscribeEvent
@@ -63,17 +69,18 @@ public final class GrassTufts {
         public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
             ModelData base = super.getModelData(level, pos, state, data);
             // 草ブロックと同じく、半分ほどの場所に生やす
-            boolean tuft = level.getBlockState(pos.above()).isAir()
-                    && (Mth.getSeed(pos.getX(), pos.getY(), pos.getZ()) >>> 16 & 1) == 0;
-            return tuft ? base.derive().with(TUFT, true).build() : base;
+            long seed = Mth.getSeed(pos.getX(), pos.getY(), pos.getZ());
+            boolean tuft = level.getBlockState(pos.above()).isAir() && (seed >>> 16 & 1) == 0;
+            return tuft ? base.derive().with(TUFT, (int) (seed >>> 20 & VARIANTS - 1)).build() : base;
         }
 
         @Override
         public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random,
                                         ModelData data, @Nullable RenderType renderType) {
             List<BakedQuad> quads = super.getQuads(state, side, random, data, renderType);
-            if (side != null || !data.has(TUFT)) return quads;
-            BakedModel grass = Minecraft.getInstance().getModelManager().getModel(GRASS);
+            Integer index = data.get(TUFT);
+            if (side != null || index == null) return quads;
+            BakedModel grass = Minecraft.getInstance().getModelManager().getModel(variant(index));
             List<BakedQuad> result = new ArrayList<>(quads);
             for (BakedQuad quad : grass.getQuads(null, null, random, ModelData.EMPTY, null)) {
                 int[] vertices = quad.getVertices().clone();

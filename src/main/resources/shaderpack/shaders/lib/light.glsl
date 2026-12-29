@@ -1,13 +1,29 @@
 // 地面の明るさ(線形の色で計算して、最後に画面用に戻す)
-// ground: 草地の色むら。近くと遠くで同じ式を使い、境目が出ないようにする
-vec3 varyGrass(vec3 color, vec3 worldPos, vec3 normal) {
-    float green = smoothstep(0.01, 0.07, color.g - max(color.r * 0.92, color.b));
-    if (green <= 0.0 || normal.y < 0.5) return color;
+// 草の色かどうか(0〜1)
+float grassiness(vec3 color) {
+    return smoothstep(0.01, 0.07, color.g - max(color.r * 0.92, color.b));
+}
+
+// 草地の色むら。近くと遠くで同じ式を使い、境目が出ないようにする
+vec3 varyGrass(vec3 color, vec3 worldPos) {
+    float green = grassiness(color);
+    if (green <= 0.0) return color;
     float wide = valueNoise(worldPos.xz / 97.0);
     float mid = valueNoise(worldPos.xz / 23.0 + 41.3);
-    float dry = smoothstep(0.42, 0.78, wide * 0.65 + mid * 0.35);
+    float dry = smoothstep(0.36, 0.70, wide * 0.65 + mid * 0.35);
     float shade = 0.90 + 0.20 * valueNoise(worldPos.xz / 9.0 + 7.1);
-    return mix(color, color * vec3(1.24, 1.05, 0.72) * shade, green * (0.25 + 0.65 * dry));
+    // 実際の草原は鮮やかな緑より、くすんだ緑から枯れ草色が多い
+    float luma = dot(color, vec3(0.3, 0.6, 0.1));
+    vec3 muted = mix(color, luma * vec3(1.10, 1.02, 0.72), 0.25);
+    vec3 straw = luma * vec3(1.55, 1.24, 0.66);
+    return mix(color, mix(muted, straw, dry * 0.75) * shade, green);
+}
+
+// 遠くの段差の側面は、地面に近い向きとして照らす。縞模様を抑え、斜面の明暗は少し残す
+vec3 smoothSteps(vec3 normal, vec3 color, float dist) {
+    if (abs(normal.y) > 0.5) return normal;
+    float amount = smoothstep(10.0, 90.0, dist) * 0.8 * grassiness(color);
+    return normalize(mix(normal, vec3(0.0, 1.0, 0.0), amount));
 }
 
 vec3 lightSurface(vec3 albedo, vec3 normal, vec2 lm, float ao, float shadow, vec3 sun) {

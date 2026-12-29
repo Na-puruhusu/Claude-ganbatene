@@ -48,7 +48,7 @@ vec3 applyHaze(vec3 color, vec3 playerPos, vec3 sun) {
 
     float outside = clamp(float(eyeBrightnessSmooth.y) / 180.0, 0.0, 1.0);
     float height = cameraPosition.y + playerPos.y * 0.5;
-    float density = 0.00042 * exp(-max(height - 90.0, 0.0) / 220.0) * (1.0 + 3.0 * rainStrength);
+    float density = 0.00055 * exp(-max(height - 90.0, 0.0) / 220.0) * (1.0 + 3.0 * rainStrength);
     float amount = 1.0 - exp(-max(dist - 48.0, 0.0) * density);
 
     float flatDist = length(playerPos.xz);
