@@ -22,7 +22,7 @@ vec3 varyGrass(vec3 color, vec3 worldPos) {
 // 遠くの段差の側面は、地面に近い向きとして照らす。縞模様を抑え、斜面の明暗は少し残す
 vec3 smoothSteps(vec3 normal, vec3 color, float dist) {
     if (abs(normal.y) > 0.5) return normal;
-    float amount = smoothstep(10.0, 90.0, dist) * 0.8 * grassiness(color);
+    float amount = smoothstep(10.0, 80.0, dist) * 0.88 * grassiness(color);
     return normalize(mix(normal, vec3(0.0, 1.0, 0.0), amount));
 }
 

@@ -79,7 +79,7 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 
 - ソースコード: https://gitlab.com/distant-horizons-team/distant-horizons
 - ライセンス全文: `META-INF/licenses/Distant-Horizons-LGPL-3.0.txt` と `GPL-3.0.txt`
-- Distant Horizons を別に `mods` へ入れないでください。Oculus は併用しない想定です。
+- Distant Horizons を別に `mods` へ入れないでください。
 
 ### 遠景の簡易生成（`FarTerrain.java`）
 
@@ -93,11 +93,19 @@ DH がチャンクを作って遠景を用意する代わりに、地形の式�
 
 - 丘と山の斜面に、沢と支尾根を刻んでいます(`CarveFunction.java`。深さは `DEPTH` と `DEPTH_SMALL`)。
 - 岩場には横縞の地層と草の筋、斜面の沢沿いには土や砂利の筋、雪山にはまだら雪を入れています(`SurfaceMix.java`、近景と遠景で共通)。
-- 遠景は、斜面の向きに応じて暗くしています(`FarTerrain` の `shade`)。影を出すシェーダーを入れるときは外します。
+- 地表の溶岩の池は出ないようにしています(`biome_modifier/no_surface_lava.json`)。
+
+## 自作シェーダー
+
+- `src/main/resources/shaderpack/` にあります。起動時に `shaderpacks/examplemod-atmosphere` へ書き出し、初回だけ自動で有効にします(`ShaderSetup.java`)。
+- 太陽の光と影(影は近くの約120ブロックまで)、遠くほど青くかすむ空気、空と雲、水面の反射、草地の色むら(くすんだ緑〜枯れ草色)を描きます。
+- 切り替えはビデオ設定のシェーダー画面からできます。`shaders.properties` に日本語のコメントを入れると読み込みに失敗します。
+- ネザーとエンドは元の見た目のままです。
 
 ## 足元の草
 
-- 同梱した Better Foliage Renewed が草ブロックに草を生やします。高さは半分(約0.19ブロック)にしています。
+- 同梱した Better Foliage Renewed の草の絵を使い、0.1〜0.2ブロックほどの小さい草を散らして生やします。
+- 形は4種類あり、場所ごとに使い分けます(`assets/examplemod/models/block/tuft_*.json`)。
 - なだらかな地形の草の層にも、同じ草を同じ割合で表示します(`GrassTufts.java`)。
 
 ## 同梱しているmod

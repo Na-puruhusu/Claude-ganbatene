@@ -1,6 +1,8 @@
 package com.example.examplemod;
 
 import com.mojang.logging.LogUtils;
+import com.seibel.distanthorizons.api.enums.config.EDhApiGrassSideRendering;
+import com.seibel.distanthorizons.core.config.Config;
 import net.irisshaders.iris.Iris;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraftforge.client.event.ScreenEvent;
@@ -47,6 +49,8 @@ final class ShaderSetup {
         checked = true;
         Path marker = FMLPaths.CONFIGDIR.get().resolve("examplemod-shader.txt");
         if (Files.exists(marker)) return;
+        // 遠景の段差の側面を土色にしない(縞模様に見えるため)
+        Config.Client.Advanced.Graphics.Quality.grassSideRendering.set(EDhApiGrassSideRendering.AS_GRASS);
         try {
             Iris.getIrisConfig().setShaderPackName(PACK);
             setEnabled(true);
