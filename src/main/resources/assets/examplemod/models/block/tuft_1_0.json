@@ -1,0 +1,104 @@
+{
+ "textures": {
+  "tuft": "examplemod:block/grass_tuft",
+  "particle": "examplemod:block/grass_tuft"
+ },
+ "elements": [
+  {
+   "from": [
+    1.62,
+    16,
+    4.73
+   ],
+   "to": [
+    1.62,
+    18.81,
+    9.65
+   ],
+   "shade": false,
+   "rotation": {
+    "origin": [
+     1.62,
+     16,
+     7.19
+    ],
+    "axis": "y",
+    "angle": -45
+   },
+   "forge_data": {
+    "sky_light": 15,
+    "ambient_occlusion": false
+   },
+   "faces": {
+    "west": {
+     "uv": [
+      12,
+      8,
+      8,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    },
+    "east": {
+     "uv": [
+      12,
+      8,
+      8,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    }
+   }
+  },
+  {
+   "from": [
+    0.44,
+    16,
+    5.65
+   ],
+   "to": [
+    0.44,
+    19.27,
+    8.77
+   ],
+   "shade": false,
+   "rotation": {
+    "origin": [
+     0.44,
+     16,
+     7.21
+    ],
+    "axis": "y",
+    "angle": 0
+   },
+   "forge_data": {
+    "sky_light": 15,
+    "ambient_occlusion": false
+   },
+   "faces": {
+    "west": {
+     "uv": [
+      8,
+      8,
+      4,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    },
+    "east": {
+     "uv": [
+      8,
+      8,
+      4,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    }
+   }
+  }
+ ]
+}

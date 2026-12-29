@@ -1,0 +1,200 @@
+{
+ "textures": {
+  "tuft": "examplemod:block/grass_tuft",
+  "particle": "examplemod:block/grass_tuft"
+ },
+ "elements": [
+  {
+   "from": [
+    0.63,
+    16,
+    11.91
+   ],
+   "to": [
+    0.63,
+    17.83,
+    16.41
+   ],
+   "shade": false,
+   "rotation": {
+    "origin": [
+     0.63,
+     16,
+     14.16
+    ],
+    "axis": "y",
+    "angle": -45
+   },
+   "forge_data": {
+    "sky_light": 15,
+    "ambient_occlusion": false
+   },
+   "faces": {
+    "west": {
+     "uv": [
+      8,
+      8,
+      12,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    },
+    "east": {
+     "uv": [
+      8,
+      8,
+      12,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    }
+   }
+  },
+  {
+   "from": [
+    2.57,
+    16,
+    0.73
+   ],
+   "to": [
+    7.82,
+    17.63,
+    0.73
+   ],
+   "shade": false,
+   "rotation": {
+    "origin": [
+     5.19,
+     16,
+     0.73
+    ],
+    "axis": "y",
+    "angle": 45
+   },
+   "forge_data": {
+    "sky_light": 15,
+    "ambient_occlusion": false
+   },
+   "faces": {
+    "north": {
+     "uv": [
+      8,
+      8,
+      12,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    },
+    "south": {
+     "uv": [
+      8,
+      8,
+      12,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    }
+   }
+  },
+  {
+   "from": [
+    6.99,
+    16,
+    6.24
+   ],
+   "to": [
+    6.99,
+    19.28,
+    9.5
+   ],
+   "shade": false,
+   "rotation": {
+    "origin": [
+     6.99,
+     16,
+     7.87
+    ],
+    "axis": "y",
+    "angle": 0
+   },
+   "forge_data": {
+    "sky_light": 15,
+    "ambient_occlusion": false
+   },
+   "faces": {
+    "west": {
+     "uv": [
+      12,
+      8,
+      16,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    },
+    "east": {
+     "uv": [
+      12,
+      8,
+      16,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    }
+   }
+  },
+  {
+   "from": [
+    1.14,
+    16,
+    12.71
+   ],
+   "to": [
+    1.14,
+    19.01,
+    18.1
+   ],
+   "shade": false,
+   "rotation": {
+    "origin": [
+     1.14,
+     16,
+     15.41
+    ],
+    "axis": "y",
+    "angle": 0
+   },
+   "forge_data": {
+    "sky_light": 15,
+    "ambient_occlusion": false
+   },
+   "faces": {
+    "west": {
+     "uv": [
+      8,
+      8,
+      4,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    },
+    "east": {
+     "uv": [
+      8,
+      8,
+      4,
+      16
+     ],
+     "texture": "#tuft",
+     "tintindex": 0
+    }
+   }
+  }
+ ]
+}

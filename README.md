@@ -97,8 +97,9 @@ DH がチャンクを作って遠景を用意する代わりに、地形の式�
 
 ## 足元の草
 
-- 草ブロックと草の層の上に、高さ約0.19ブロックの短い葉を表示します。見た目だけで、当たり判定はありません。
-- 葉の形は `assets/examplemod/textures/block/grass_tuft.png` です。
+- 草ブロックと草の層の上に、短い草の株を表示します。見た目だけで、当たり判定はありません。
+- 場所ごとに密度と株の並びを変えています(`GrassTufts.java`)。
+- 株の形は `assets/examplemod/models/block/tuft_*.json` と `textures/block/grass_tuft.png` です。
 
 ## チャンクの事前生成
 
