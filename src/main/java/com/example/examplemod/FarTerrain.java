@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
@@ -41,6 +42,8 @@ import java.util.function.Consumer;
  */
 public final class FarTerrain implements IDhApiWorldGenerator {
     private static final Logger LOGGER = LogUtils.getLogger();
+    /** 生成した遠景の区画数(自動検査で確認する)。 */
+    static final AtomicInteger GENERATED = new AtomicInteger();
     /** データ1枚の一辺の列数。 */
     private static final int WIDTH = 64;
     private static final int STEP = 4;
@@ -199,14 +202,6 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                     heights[i][j + 1] - heights[i][j]));
         }
 
-        /** 0(明るい)〜3(暗い)。 */
-        int shade(int x, int z) {
-            int i = index(x - originX);
-            int j = index(z - originZ);
-            double fall = (heights[i][j] - heights[i + 1][j]) + (heights[i][j] - heights[i][j + 1]);
-            return (int) Math.max(0, Math.min(3, fall * 0.4));
-        }
-
         Holder<Biome> biome(int x, int z) {
             return biomes[index(x - originX + STEP / 2)][index(z - originZ + STEP / 2)];
         }
@@ -297,8 +292,6 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                 String base = surfaceBlock(biome, path(biome), x, height, z, slope);
                 String surface = SurfaceMix.pick(base, level.getSeed(), x, height, z, slope,
                         SurfaceMix.gully(random, x, z));
-                // 北西から光が当たる想定で、反対向きの斜面を暗くする
-                int shade = samples.shade(x, z);
                 Column column = new Column(biomeWrapper(biome));
                 Tree tree = samples.tree(x, z);
                 if (tree != null && tree.top > height) {
@@ -309,11 +302,11 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                     column.down(SEA_LEVEL, "air", 15);
                     column.down(height, "water", 15);
                 } else {
-                    column.down(height, "air", 15 - shade);
+                    column.down(height, "air", 15);
                 }
-                column.down(height - 1, surface, 15 - shade);
+                column.down(height - 1, surface, 15);
                 if (base.equals("stone") && height >= SEA_LEVEL) {
-                    strata(column, x, height - 1, z, 15 - shade);
+                    strata(column, x, height - 1, z, 15);
                 }
                 column.down(level.getMinBuildHeight(), "stone", 0);
                 data.setApiDataPointColumn(relX, relZ, EDhApiWorldGenerationStep.SURFACE, column.points);
@@ -339,6 +332,7 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         return CompletableFuture.runAsync(() -> {
             fill(data, chunkPosMinX << 4, chunkPosMinZ << 4, detailLevel);
             consumer.accept(data);
+            GENERATED.incrementAndGet();
         }, pool);
     }
 

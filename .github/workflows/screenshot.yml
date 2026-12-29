@@ -36,7 +36,7 @@ jobs:
           mkdir -p run
           printf '%s\n' 'onboardAccessibility:false' 'pauseOnLostFocus:false' 'renderDistance:8' \
               'simulationDistance:5' 'fullscreen:false' 'overrideWidth:1280' 'overrideHeight:720' > run/options.txt
-          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" \
+          timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" \
               gradle runClient -PclientTest --no-daemon > client.log 2>&1 || echo "client exit $?"
           grep -E "CLIENT_SHOT|/ERROR\]|/FATAL\]|Exception|Caused by|OpenGL|Shader|shader" client.log | head -150
           tail -40 client.log

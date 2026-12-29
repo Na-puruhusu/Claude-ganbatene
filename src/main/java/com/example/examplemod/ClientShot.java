@@ -61,12 +61,19 @@ final class ClientShot {
             });
         }
         // 周りの読み込みと遠景の生成を待ってから撮る
-        if (ticks == 1200) shot(mc, "1_near.png");
-        if (ticks == 1220) view(server, mc.player.getX(), ground + 60, mc.player.getZ(), 30, 15);
-        if (ticks == 2000) shot(mc, "2_high.png");
-        if (ticks == 2020) view(server, mc.player.getX(), ground + 60, mc.player.getZ(), 210, 10);
-        if (ticks == 2800) shot(mc, "3_back.png");
-        if (ticks == 2840) {
+        if (ticks % 400 == 0) {
+            LOGGER.info("CLIENT_SHOT ticks={} fps={} farSections={} shader={}", ticks, mc.getFps(),
+                    FarTerrain.GENERATED.get(), ShaderSetup.inUse());
+        }
+        if (ticks == 4000) shot(mc, "1_near.png");
+        if (ticks == 4020) view(server, mc.player.getX(), ground + 60, mc.player.getZ(), 30, 15);
+        if (ticks == 4600) shot(mc, "2_high.png");
+        if (ticks == 4620) view(server, mc.player.getX(), ground + 60, mc.player.getZ(), 210, 8);
+        if (ticks == 5200) shot(mc, "3_back.png");
+        // 同じ場所をシェーダーなしでも撮って比べる
+        if (ticks == 5220) ShaderSetup.setEnabled(false);
+        if (ticks == 5900) shot(mc, "4_back_off.png");
+        if (ticks == 5940) {
             LOGGER.info("CLIENT_SHOT done");
             mc.stop();
         }
