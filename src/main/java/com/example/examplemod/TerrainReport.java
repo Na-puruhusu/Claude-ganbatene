@@ -93,8 +93,13 @@ public final class TerrainReport {
         } else if (ticks > 1200 && !Pregen.isRunning() && !finished) {
             finished = true;
             reportFarTerrain(server.overworld());
-            reportWater(server.overworld());
-            run(server);
+            // 時間のかかる検査は、地形を変えたときだけ
+            if (System.getenv("TERRAIN_FULL") != null) {
+                reportWater(server.overworld());
+                run(server);
+            } else {
+                server.halt(false);
+            }
         }
     }
 
