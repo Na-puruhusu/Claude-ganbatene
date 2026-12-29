@@ -5,6 +5,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -24,6 +25,9 @@ public class ExampleMod {
         modEventBus.addListener(this::commonSetup);
         ModContent.register(modEventBus);
         FarTerrain.init();
+        if (FMLEnvironment.dist.isClient() && System.getenv("CLIENT_SHOT") != null) {
+            ClientShot.init();
+        }
 
         MinecraftForge.EVENT_BUS.register(this);
     }

@@ -13,6 +13,13 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
+def bundled = [
+    [name: 'distanthorizons', versionId: 'OyenP0BB', version: '3.4.1-1.20.1'],
+    [name: 'embeddium', versionId: 'UTbfe5d1', version: '0.3.31+mc1.20.1'],
+    [name: 'oculus', versionId: 'iQ1SwGc3', version: '1.20.1-1.8.0'],
+    [name: 'betterfoliage', versionId: 'LGnYiw7R', version: '5.0.2'],
+]
+
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
 
@@ -32,6 +39,11 @@ minecraft {
 
         client {
             property 'forge.enabledGameTestNamespaces', mod_id
+            if (project.hasProperty('clientTest')) {
+                // 同梱するmodは公開用の名前で作られているので、開発環境向けに mixin も読み替える
+                property 'mixin.env.remapRefMap', 'true'
+                property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+            }
         }
 
         server {
@@ -53,10 +65,20 @@ sourceSets.main.resources {
 
 repositories {
     mavenCentral()
+    exclusiveContent {
+        forRepository { maven { url 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
 }
 
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    // 画面の自動撮影 (-PclientTest) のときだけ、同梱するmodを開発環境にも入れる
+    if (project.hasProperty('clientTest')) {
+        bundled.each { dep ->
+            runtimeOnly fg.deobf("maven.modrinth:${dep.name}:${dep.version}")
+        }
+    }
 }
 
 tasks.named('processResources', ProcessResources).configure {
@@ -93,12 +115,6 @@ tasks.named('jar', Jar).configure {
 }
 
 // ---- 同梱する mod（配布元の jar を改変せずに META-INF/jarjar へ入れる） ----
-def bundled = [
-    [name: 'distanthorizons', versionId: 'OyenP0BB', version: '3.4.1-1.20.1'],
-    [name: 'embeddium', versionId: 'UTbfe5d1', version: '0.3.31+mc1.20.1'],
-    [name: 'oculus', versionId: 'iQ1SwGc3', version: '1.20.1-1.8.0'],
-    [name: 'betterfoliage', versionId: 'LGnYiw7R', version: '5.0.2'],
-]
 
 def fetchBundled = tasks.register('fetchBundled') {
     def outDir = layout.buildDirectory.dir('bundled').get().asFile

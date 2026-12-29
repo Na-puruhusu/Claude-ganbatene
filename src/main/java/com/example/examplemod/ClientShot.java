@@ -1,0 +1,91 @@
+package com.example.examplemod;
+
+import com.mojang.logging.LogUtils;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import org.slf4j.Logger;
+
+/** 自動検査用。環境変数 CLIENT_SHOT があるときだけ、ワールドを作って画面を撮り、終了する。 */
+final class ClientShot {
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static boolean created;
+    private static int ticks;
+    private static int ground;
+
+    static void init() {
+        MinecraftForge.EVENT_BUS.addListener(ClientShot::onTick);
+    }
+
+    private static void onTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!created && mc.screen instanceof TitleScreen) {
+            created = true;
+            LOGGER.info("CLIENT_SHOT creating world");
+            GameRules rules = new GameRules();
+            rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
+            rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false, null);
+            rules.getRule(GameRules.RULE_DOMOBSPAWNING).set(false, null);
+            mc.createWorldOpenFlows().createFreshLevel("shot",
+                    new LevelSettings("shot", GameType.SPECTATOR, false, Difficulty.PEACEFUL, true, rules,
+                            WorldDataConfiguration.DEFAULT),
+                    new WorldOptions(12345L, true, false),
+                    access -> access.registryOrThrow(Registries.WORLD_PRESET)
+                            .getHolderOrThrow(WorldPresets.NORMAL).value().createWorldDimensions());
+            return;
+        }
+        if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null || mc.screen != null) return;
+        ticks++;
+        MinecraftServer server = mc.getSingleplayerServer();
+        if (ticks == 20) {
+            mc.options.hideGui = true;
+            run(server, "time set 4000");
+            server.execute(() -> {
+                var spawn = server.overworld().getSharedSpawnPos();
+                ground = server.overworld().getHeight(Heightmap.Types.MOTION_BLOCKING,
+                        spawn.getX(), spawn.getZ());
+                view(server, spawn.getX(), ground, spawn.getZ(), 30, 12);
+            });
+        }
+        // 周りの読み込みと遠景の生成を待ってから撮る
+        if (ticks == 1200) shot(mc, "1_near.png");
+        if (ticks == 1220) view(server, mc.player.getX(), ground + 60, mc.player.getZ(), 30, 15);
+        if (ticks == 2000) shot(mc, "2_high.png");
+        if (ticks == 2020) view(server, mc.player.getX(), ground + 60, mc.player.getZ(), 210, 10);
+        if (ticks == 2800) shot(mc, "3_back.png");
+        if (ticks == 2840) {
+            LOGGER.info("CLIENT_SHOT done");
+            mc.stop();
+        }
+    }
+
+    private static void view(MinecraftServer server, double x, double y, double z, int yaw, int pitch) {
+        run(server, "tp @p " + x + " " + y + " " + z + " " + yaw + " " + pitch);
+    }
+
+    private static void run(MinecraftServer server, String command) {
+        server.execute(() -> server.getCommands()
+                .performPrefixedCommand(server.createCommandSourceStack(), command));
+    }
+
+    private static void shot(Minecraft mc, String name) {
+        LOGGER.info("CLIENT_SHOT {} fps={}", name, mc.getFps());
+        Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), message -> { });
+    }
+
+    private ClientShot() {
+    }
+}

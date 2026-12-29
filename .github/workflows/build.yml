@@ -68,6 +68,28 @@ jobs:
           curl -sSfLO https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.28/forge-1.20.1-47.4.28-installer.jar
           java -jar forge-1.20.1-47.4.28-installer.jar --installServer > install.log
           cp "$(ls ../build/libs/*.jar | grep -v sources)" mods/
+          # Oculus などは専用サーバーで読み込めないので、検査用の jar からは外す
+          python3 - mods/*.jar <<'PY'
+          import json, sys, zipfile
+          path = sys.argv[1]
+          client = ('embeddium', 'oculus', 'betterfoliage')
+          source = zipfile.ZipFile(path)
+          items = []
+          for info in source.infolist():
+              data = source.read(info.filename)
+              if info.filename.startswith('META-INF/jarjar/') and info.filename.endswith('.jar') \
+                      and any(n in info.filename for n in client):
+                  continue
+              if info.filename == 'META-INF/jarjar/metadata.json':
+                  meta = json.loads(data)
+                  meta['jars'] = [j for j in meta['jars'] if j['identifier']['artifact'] not in client]
+                  data = json.dumps(meta).encode()
+              items.append((info, data))
+          source.close()
+          with zipfile.ZipFile(path, 'w') as out:
+              for info, data in items:
+                  out.writestr(info, data)
+          PY
           echo "eula=true" > eula.txt
           printf '%s\n' 'level-seed=12345' 'max-tick-time=-1' 'online-mode=false' > server.properties
           timeout 900 ./run.sh nogui 2>&1 | tee server.log
