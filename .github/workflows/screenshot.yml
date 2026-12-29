@@ -31,6 +31,7 @@ jobs:
       - name: Run game and take screenshots
         env:
           CLIENT_SHOT: "1"
+          JAVA_TOOL_OPTIONS: "-Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8"
         run: |
           mkdir -p run
           printf '%s\n' 'onboardAccessibility:false' 'pauseOnLostFocus:false' 'renderDistance:8' \
@@ -39,6 +40,13 @@ jobs:
               gradle runClient -PclientTest --no-daemon > client.log 2>&1 || echo "client exit $?"
           grep -E "CLIENT_SHOT|/ERROR\]|/FATAL\]|Exception|Caused by|OpenGL|Shader|shader" client.log | head -150
           tail -40 client.log
+      - name: Print whole log (compressed)
+        if: always()
+        run: |
+          grep -v -E "REGISTRIES|/DEBUG\] \[mixin" client.log | gzip -9 | base64 -w 2000 | sed 's/^/LOGDATA /'
+          grep -rhE "." run/logs/latest.log 2>/dev/null | head -0
+          ls run/config | grep -iE "distant|oculus" || true
+          cat run/config/DistantHorizons.toml 2>/dev/null | grep -nE "enable|Mode|mode|Generation|Distance" | head -40 || true
       - name: Print screenshots
         if: always()
         run: |
