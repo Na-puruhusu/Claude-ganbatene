@@ -78,7 +78,7 @@ GitHub Actions で自動ビルドされ、成果物の jar が Artifacts から�
 [Distant Horizons](https://modrinth.com/mod/distanthorizons) 3.4.1（LGPL-3.0-only）の配布 jar を、改変せずに同梱しています。
 
 - ソースコード: https://gitlab.com/distant-horizons-team/distant-horizons
-- ライセンス全文: `META-INF/licenses/Distant-Horizons-LGPL-3.0.txt` と `GPL-3.0.txt`
+- ライセンス全文: `META-INF/licenses/LGPL-3.0.txt` と `GPL-3.0.txt`
 - Distant Horizons を別に `mods` へ入れないでください。
 
 ### 遠景の簡易生成（`FarTerrain.java`）
@@ -101,6 +101,7 @@ DH がチャンクを作って遠景を用意する代わりに、地形の式�
 - 太陽の光と影(影は近くの約120ブロックまで)、遠くほど青くかすむ空気、空と雲、水面の反射、草地の色むら(くすんだ緑〜枯れ草色)を描きます。
 - 切り替えはビデオ設定のシェーダー画面からできます。`shaders.properties` に日本語のコメントを入れると読み込みに失敗します。
 - ネザーとエンドは元の見た目のままです。
+- 遠景の段差が縞模様にならないように、ワールドに入るたびに Distant Horizons の「草ブロックの側面」を草の色(AS_GRASS)にします。
 
 ## 足元の草
 
