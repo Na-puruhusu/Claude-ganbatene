@@ -10,7 +10,8 @@ authors = "${mod_authors}"
 description = '''
 ${mod_description}
 Terrain: Epic-Terrain (MIT) by wonderfulaichen.
-Includes Distant Horizons (LGPL-3.0) by the Distant Horizons team.
+Includes Distant Horizons (LGPL-3.0) by the Distant Horizons team,
+Embeddium (LGPL-3.0), Oculus (LGPL-3.0) and Better Foliage Renewed (MIT) by eerussianguy.
 '''
 
 [[dependencies.${mod_id}]]
@@ -26,3 +27,10 @@ mandatory = true
 versionRange = "[1.20.1,1.21)"
 ordering = "NONE"
 side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "betterfoliage"
+mandatory = true
+versionRange = "[5.0.2,)"
+ordering = "AFTER"
+side = "CLIENT"

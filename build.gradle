@@ -95,6 +95,9 @@ tasks.named('jar', Jar).configure {
 // ---- 同梱する mod（配布元の jar を改変せずに META-INF/jarjar へ入れる） ----
 def bundled = [
     [name: 'distanthorizons', versionId: 'OyenP0BB', version: '3.4.1-1.20.1'],
+    [name: 'embeddium', versionId: 'UTbfe5d1', version: '0.3.31+mc1.20.1'],
+    [name: 'oculus', versionId: 'iQ1SwGc3', version: '1.20.1-1.8.0'],
+    [name: 'betterfoliage', versionId: 'LGnYiw7R', version: '5.0.2'],
 ]
 
 def fetchBundled = tasks.register('fetchBundled') {

@@ -97,9 +97,13 @@ DH がチャンクを作って遠景を用意する代わりに、地形の式�
 
 ## 足元の草
 
-- 草ブロックと草の層の上に、短い草の株を表示します。見た目だけで、当たり判定はありません。
-- 場所ごとに密度と株の並びを変えています(`GrassTufts.java`)。
-- 株の形は `assets/examplemod/models/block/tuft_*.json` と `textures/block/grass_tuft.png` です。
+- 同梱した Better Foliage Renewed が草ブロックに草を生やします。高さは半分(約0.19ブロック)にしています。
+- なだらかな地形の草の層にも、同じ草を同じ割合で表示します(`GrassTufts.java`)。
+
+## 同梱しているmod
+
+Distant Horizons、Embeddium、Oculus、Better Foliage Renewed を改変せずに同梱しています。
+mods フォルダーに同じmodがあれば取り除いてください。ライセンスは `META-INF/licenses` にあります。
 
 ## チャンクの事前生成
 
