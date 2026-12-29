@@ -17,7 +17,7 @@ def bundled = [
     [name: 'distanthorizons', versionId: 'OyenP0BB', version: '3.4.1-1.20.1'],
     [name: 'embeddium', versionId: 'UTbfe5d1', version: '0.3.31+mc1.20.1'],
     [name: 'oculus', versionId: 'iQ1SwGc3', version: '1.20.1-1.8.0'],
-    [name: 'betterfoliage', versionId: 'LGnYiw7R', version: '5.0.2'],
+    [name: 'betterfoliage', slug: 'better-foliage-renewed', versionId: 'LGnYiw7R', version: '5.0.2'],
 ]
 
 minecraft {
@@ -76,7 +76,7 @@ dependencies {
     // 画面の自動撮影 (-PclientTest) のときだけ、同梱するmodを開発環境にも入れる
     if (project.hasProperty('clientTest')) {
         bundled.each { dep ->
-            runtimeOnly fg.deobf("maven.modrinth:${dep.name}:${dep.versionId}")
+            runtimeOnly fg.deobf("maven.modrinth:${dep.slug ?: dep.name}:${dep.versionId}")
         }
     }
 }
