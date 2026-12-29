@@ -5,6 +5,7 @@ import com.seibel.distanthorizons.api.enums.config.EDhApiGrassSideRendering;
 import com.seibel.distanthorizons.core.config.Config;
 import net.irisshaders.iris.Iris;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.ModList;
@@ -26,6 +27,7 @@ final class ShaderSetup {
     static void init() {
         install();
         MinecraftForge.EVENT_BUS.addListener(ShaderSetup::onScreen);
+        MinecraftForge.EVENT_BUS.addListener(ShaderSetup::onJoin);
     }
 
     /** jar の中のシェーダーを毎回上書きする。modを更新すればシェーダーも新しくなる。 */
@@ -49,8 +51,6 @@ final class ShaderSetup {
         checked = true;
         Path marker = FMLPaths.CONFIGDIR.get().resolve("examplemod-shader.txt");
         if (Files.exists(marker)) return;
-        // 遠景の段差の側面を土色にしない(縞模様に見えるため)
-        Config.Client.Advanced.Graphics.Quality.grassSideRendering.set(EDhApiGrassSideRendering.AS_GRASS);
         try {
             Iris.getIrisConfig().setShaderPackName(PACK);
             setEnabled(true);
@@ -58,6 +58,22 @@ final class ShaderSetup {
         } catch (IOException e) {
             LOGGER.error("シェーダーを有効にできませんでした", e);
         }
+    }
+
+    /**
+     * 遠景の段差の側面を土色にしない(縞模様に見えるため)。
+     * 起動直後に設定すると DH の画質プリセットに上書きされるので、ワールドに入るときに設定する。
+     */
+    private static void onJoin(ClientPlayerNetworkEvent.LoggingIn event) {
+        var setting = Config.Client.Advanced.Graphics.Quality.grassSideRendering;
+        LOGGER.info("遠景の草の側面: {}", setting.get());
+        if (setting.get() != EDhApiGrassSideRendering.AS_GRASS) {
+            setting.set(EDhApiGrassSideRendering.AS_GRASS);
+        }
+    }
+
+    static String grassSide() {
+        return String.valueOf(Config.Client.Advanced.Graphics.Quality.grassSideRendering.get());
     }
 
     static void setEnabled(boolean enabled) {
