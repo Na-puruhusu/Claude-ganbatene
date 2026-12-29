@@ -63,12 +63,13 @@ final class ShaderSetup {
     /**
      * 遠景の段差の側面を土色にしない(縞模様に見えるため)。
      * 起動直後に設定すると DH の画質プリセットに上書きされるので、ワールドに入るときに設定する。
+     * 通常の set() は遠景の作り直しを起こし、その後の生成が止まったため、値だけを差し替える。
      */
     private static void onJoin(ClientPlayerNetworkEvent.LoggingIn event) {
         var setting = Config.Client.Advanced.Graphics.Quality.grassSideRendering;
         LOGGER.info("遠景の草の側面: {}", setting.get());
         if (setting.get() != EDhApiGrassSideRendering.AS_GRASS) {
-            setting.set(EDhApiGrassSideRendering.AS_GRASS);
+            setting.setWithoutFiringEvents(EDhApiGrassSideRendering.AS_GRASS);
         }
     }
 
