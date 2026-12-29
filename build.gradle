@@ -76,7 +76,7 @@ dependencies {
     // 画面の自動撮影 (-PclientTest) のときだけ、同梱するmodを開発環境にも入れる
     if (project.hasProperty('clientTest')) {
         bundled.each { dep ->
-            runtimeOnly fg.deobf("maven.modrinth:${dep.name}:${dep.version}")
+            runtimeOnly fg.deobf("maven.modrinth:${dep.name}:${dep.versionId}")
         }
     }
 }
