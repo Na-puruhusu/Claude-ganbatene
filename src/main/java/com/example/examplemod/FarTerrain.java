@@ -26,9 +26,7 @@ import net.minecraft.world.level.levelgen.RandomState;
 import org.slf4j.Logger;
 
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -44,8 +42,6 @@ import java.util.function.Consumer;
  */
 public final class FarTerrain implements IDhApiWorldGenerator {
     private static final Logger LOGGER = LogUtils.getLogger();
-    /** 川の補正。検査で速さを比べるときだけ切る。 */
-    static volatile boolean rivers = true;
     /** 生成した遠景の区画数(自動検査で確認する)。 */
     static final AtomicInteger GENERATED = new AtomicInteger();
     /** 依頼を受けた数。生成した数との差で、止まっていないか分かる。 */
@@ -125,14 +121,6 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         return biome.unwrapKey().map(key -> key.location().getPath()).orElse("plains");
     }
 
-    private static boolean isRiver(Holder<Biome> biome) {
-        return path(biome).endsWith("river");
-    }
-
-    /** 川の近くで細かく計算し直した1点。 */
-    private record Point(double height, Holder<Biome> biome) {
-    }
-
     private static String surfaceBlock(Holder<Biome> biome, String name, int x, int y, int z, int slope) {
         if (slope > 5) return "stone";
         if (name.contains("badlands")) return "red_sand";
@@ -187,8 +175,6 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         final int grid;
         final double[][] heights;
         final Holder<Biome>[][] biomes;
-        /** 粗い区画の川の近くだけで使う、4ブロックおきの値。 */
-        private final Map<Long, Point> fine = new HashMap<>();
 
         @SuppressWarnings("unchecked")
         Samples(int originX, int originZ, int detail) {
@@ -212,43 +198,7 @@ public final class FarTerrain implements IDhApiWorldGenerator {
             return Math.max(0, Math.min(grid - 2, Math.floorDiv(local, step) + MARGIN));
         }
 
-        private Point point(int x, int z) {
-            return fine.computeIfAbsent(((long) x << 32) ^ (z & 0xFFFFFFFFL), key -> {
-                double y = surfaceHeight(x, z);
-                return new Point(y, biomeAt(x, (int) y, z));
-            });
-        }
-
-        /** 粗い区画で、周りの4点のどれかが川。 */
-        private boolean nearRiver(int x, int z) {
-            if (!rivers || step == NEAR_STEP) return false;
-            int i = index(x - originX);
-            int j = index(z - originZ);
-            return isRiver(biomes[i][j]) || isRiver(biomes[i + 1][j])
-                    || isRiver(biomes[i][j + 1]) || isRiver(biomes[i + 1][j + 1]);
-        }
-
         int height(int x, int z) {
-            int value = nearRiver(x, z) ? fineHeight(x, z) : coarseHeight(x, z);
-            // 川は海面とほぼ同じ高さになりやすく、丸めで陸になると途切れるので水にする
-            if (rivers && value <= SEA_LEVEL + 1 && isRiver(biome(x, z))) return SEA_LEVEL - 1;
-            return value;
-        }
-
-        private int fineHeight(int x, int z) {
-            int x0 = Math.floorDiv(x, NEAR_STEP) * NEAR_STEP;
-            int z0 = Math.floorDiv(z, NEAR_STEP) * NEAR_STEP;
-            double fx = (x - x0) / (double) NEAR_STEP;
-            double fz = (z - z0) / (double) NEAR_STEP;
-            double near = point(x0, z0).height() * (1 - fx)
-                    + (fx == 0 ? 0 : point(x0 + NEAR_STEP, z0).height() * fx);
-            if (fz == 0) return (int) Math.round(near);
-            double far = point(x0, z0 + NEAR_STEP).height() * (1 - fx)
-                    + (fx == 0 ? 0 : point(x0 + NEAR_STEP, z0 + NEAR_STEP).height() * fx);
-            return (int) Math.round(near * (1 - fz) + far * fz);
-        }
-
-        private int coarseHeight(int x, int z) {
             int i = index(x - originX);
             int j = index(z - originZ);
             double fx = (x - originX - (i - MARGIN) * step) / (double) step;
@@ -267,10 +217,6 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         }
 
         Holder<Biome> biome(int x, int z) {
-            if (nearRiver(x, z)) {
-                return point(Math.floorDiv(x + NEAR_STEP / 2, NEAR_STEP) * NEAR_STEP,
-                        Math.floorDiv(z + NEAR_STEP / 2, NEAR_STEP) * NEAR_STEP).biome();
-            }
             return biomes[index(x - originX + step / 2)][index(z - originZ + step / 2)];
         }
 
@@ -346,28 +292,6 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                     block(name), biome));
             top = bottom;
         }
-    }
-
-    /** 検査用: 区画を1つ作り、水面がある列の数を返す。 */
-    int measure(int originX, int originZ, int detail) {
-        IDhApiBlockStateWrapper water = block("water");
-        int[] count = {0};
-        IDhApiFullDataSource sink = (IDhApiFullDataSource) Proxy.newProxyInstance(
-                IDhApiFullDataSource.class.getClassLoader(), new Class<?>[]{IDhApiFullDataSource.class},
-                (proxy, method, args) -> {
-                    if (method.getName().equals("setApiDataPointColumn")) {
-                        for (Object point : (List<?>) args[3]) {
-                            if (((DhApiTerrainDataPoint) point).blockStateWrapper == water) {
-                                count[0]++;
-                                break;
-                            }
-                        }
-                        return args[3];
-                    }
-                    return null;
-                });
-        fill(sink, originX, originZ, detail);
-        return count[0];
     }
 
     private void fill(IDhApiFullDataSource data, int originX, int originZ, int detail) {
