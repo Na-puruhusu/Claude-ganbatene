@@ -93,6 +93,7 @@ public final class TerrainReport {
         } else if (ticks > 1200 && !Pregen.isRunning() && !finished) {
             finished = true;
             reportFarTerrain(server.overworld());
+            reportRivers();
             // 時間のかかる検査は、地形を変えたときだけ
             if (System.getenv("TERRAIN_FULL") != null) {
                 reportWater(server.overworld());
@@ -184,6 +185,37 @@ public final class TerrainReport {
     }
 
     /** 山や丘を実際に生成して、海面より上にある水源を数える。泉を除けば、ほぼ0が正しい。 */
+    /** 川の補正の有無で、遠景の生成時間と水の列数を比べる。 */
+    private static void reportRivers() {
+        FarTerrain far = FarTerrain.registered;
+        if (far == null) return;
+        for (int detail = 1; detail <= 2; detail++) {
+            long[] nanos = new long[2];
+            long[] water = new long[2];
+            // 0周目は準備運動で、数えない
+            for (int round = 0; round <= 4; round++) {
+                for (int order = 0; order < 2; order++) {
+                    int on = (round + order) % 2;
+                    FarTerrain.rivers = on == 1;
+                    for (int i = 0; i < 100; i++) {
+                        int x = (i % 10 - 5) * 1472;
+                        int z = (i / 10 - 5) * 1472;
+                        long start = System.nanoTime();
+                        int columns = far.measure(x, z, detail);
+                        if (round > 0) {
+                            nanos[on] += System.nanoTime() - start;
+                            water[on] += columns;
+                        }
+                    }
+                }
+            }
+            FarTerrain.rivers = true;
+            LOGGER.info("TERRAIN_REPORT rivers detail={} msPerSection off={} on={} waterColumns off={} on={}",
+                    detail, String.format("%.2f", nanos[0] / 4e8), String.format("%.2f", nanos[1] / 4e8),
+                    water[0] / 4, water[1] / 4);
+        }
+    }
+
     private static void reportWater(ServerLevel level) {
         FarTerrain far = FarTerrain.registered;
         if (far == null) return;
