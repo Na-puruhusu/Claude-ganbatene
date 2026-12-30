@@ -1,6 +1,8 @@
 package com.example.examplemod;
 
 import com.mojang.logging.LogUtils;
+import com.seibel.distanthorizons.api.enums.config.EDhApiHorizontalQuality;
+import com.seibel.distanthorizons.core.config.Config;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -34,6 +36,7 @@ final class ClientShot {
         Minecraft mc = Minecraft.getInstance();
         if (!created && mc.screen instanceof TitleScreen) {
             created = true;
+            nearDropOff();
             LOGGER.info("CLIENT_SHOT creating world");
             GameRules rules = new GameRules();
             rules.getRule(GameRules.RULE_DAYLIGHT).set(false, null);
@@ -49,6 +52,7 @@ final class ClientShot {
         }
         if (mc.level == null || mc.player == null || mc.getSingleplayerServer() == null || mc.screen != null) return;
         ticks++;
+        if (ticks == 1) nearDropOff();
         MinecraftServer server = mc.getSingleplayerServer();
         if (ticks == 20) {
             mc.options.hideGui = true;
@@ -79,6 +83,12 @@ final class ClientShot {
             LOGGER.info("CLIENT_SHOT done");
             mc.stop();
         }
+    }
+
+    /** 検査では生成が遠くまで届かないので、粗い区画に切り替わる距離を近づける。 */
+    private static void nearDropOff() {
+        Config.Client.Advanced.Graphics.Quality.horizontalQuality
+                .setWithoutFiringEvents(EDhApiHorizontalQuality.LOWEST);
     }
 
     private static void view(MinecraftServer server, double x, double y, double z, int yaw, int pitch) {
