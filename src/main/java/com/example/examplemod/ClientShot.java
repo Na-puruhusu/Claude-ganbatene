@@ -66,11 +66,12 @@ final class ClientShot {
         }
         // 周りの読み込みと遠景の生成を待ってから撮る
         if (ticks % 400 == 0) {
-            LOGGER.info("CLIENT_SHOT ticks={} fps={} farSections={} coarse={} shader={} grassSide={}", ticks, mc.getFps(),
-                    FarTerrain.GENERATED.get(),
+            LOGGER.info("CLIENT_SHOT ticks={} fps={} farSections={} requested={} coarse={} shader={} grassSide={}", ticks, mc.getFps(),
+                    FarTerrain.GENERATED.get(), FarTerrain.REQUESTED.get(),
                     FarTerrain.GENERATED_COARSE.get(), ShaderSetup.inUse(),
                     ShaderSetup.grassSide());
         }
+        if (ticks == 2400 && FarTerrain.GENERATED.get() == 0) dumpFarThreads();
         if (ticks == 4000) shot(mc, "1_near.png");
         if (ticks == 4020) view(server, mc.player.getX(), ground + 60, mc.player.getZ(), 30, 15);
         if (ticks == 4600) shot(mc, "2_high.png");
@@ -89,6 +90,18 @@ final class ClientShot {
     private static void nearDropOff() {
         Config.Client.Advanced.Graphics.Quality.horizontalQuality
                 .setWithoutFiringEvents(EDhApiHorizontalQuality.LOWEST);
+    }
+
+    /** 遠景が1つもできないときに、DH のスレッドがどこにいるかを残す。 */
+    private static void dumpFarThreads() {
+        Thread.getAllStackTraces().forEach((thread, stack) -> {
+            if (!thread.getName().startsWith("DH-")) return;
+            StringBuilder text = new StringBuilder(thread.getName()).append(' ').append(thread.getState());
+            for (int i = 0; i < Math.min(8, stack.length); i++) {
+                text.append(" | ").append(stack[i]);
+            }
+            LOGGER.info("CLIENT_SHOT thread {}", text);
+        });
     }
 
     private static void view(MinecraftServer server, double x, double y, double z, int yaw, int pitch) {

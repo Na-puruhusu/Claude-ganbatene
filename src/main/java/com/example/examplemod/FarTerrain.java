@@ -44,6 +44,8 @@ public final class FarTerrain implements IDhApiWorldGenerator {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** 生成した遠景の区画数(自動検査で確認する)。 */
     static final AtomicInteger GENERATED = new AtomicInteger();
+    /** 依頼を受けた数。生成した数との差で、止まっていないか分かる。 */
+    static final AtomicInteger REQUESTED = new AtomicInteger();
     /** そのうち、粗い刻みで作った数。 */
     static final AtomicInteger GENERATED_COARSE = new AtomicInteger();
     /** データ1枚の一辺の列数。 */
@@ -345,8 +347,16 @@ public final class FarTerrain implements IDhApiWorldGenerator {
     public CompletableFuture<Void> generateLod(int chunkPosMinX, int chunkPosMinZ, int lodPosX, int lodPosZ,
             byte detailLevel, IDhApiFullDataSource data, EDhApiDistantGeneratorMode mode,
             ExecutorService pool, Consumer<IDhApiFullDataSource> consumer) {
+        if (REQUESTED.incrementAndGet() <= 5) {
+            LOGGER.info("遠景の依頼: detail={} mode={}", detailLevel, mode);
+        }
         return CompletableFuture.runAsync(() -> {
-            fill(data, chunkPosMinX << 4, chunkPosMinZ << 4, detailLevel);
+            try {
+                fill(data, chunkPosMinX << 4, chunkPosMinZ << 4, detailLevel);
+            } catch (RuntimeException | Error e) {
+                LOGGER.error("遠景の生成に失敗: detail={}", detailLevel, e);
+                throw e;
+            }
             consumer.accept(data);
             GENERATED.incrementAndGet();
             if (detailLevel > 0) GENERATED_COARSE.incrementAndGet();
