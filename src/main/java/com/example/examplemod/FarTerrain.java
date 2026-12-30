@@ -44,12 +44,17 @@ public final class FarTerrain implements IDhApiWorldGenerator {
     private static final Logger LOGGER = LogUtils.getLogger();
     /** 生成した遠景の区画数(自動検査で確認する)。 */
     static final AtomicInteger GENERATED = new AtomicInteger();
+    /** そのうち、粗い刻みで作った数。 */
+    static final AtomicInteger GENERATED_COARSE = new AtomicInteger();
     /** データ1枚の一辺の列数。 */
     private static final int WIDTH = 64;
-    private static final int STEP = 4;
+    /** 高さを計算する間隔(ブロック)。粗い区画では広げる。 */
+    private static final int NEAR_STEP = 4;
+    private static final int FAR_STEP = 8;
+    /** 受け付ける一番粗い刻み。2 は4ブロック刻み。 */
+    private static final byte LARGEST_DETAIL = 2;
     /** 隣の区画にある木の枝も描けるよう、外側にも余分に計算する。 */
     private static final int MARGIN = 2;
-    private static final int GRID = WIDTH / STEP + 1 + MARGIN * 2;
     private static final int SEA_LEVEL = 63;
     /** 木を置くマス目の大きさ(ブロック)。 */
     private static final int TREE_CELL = 6;
@@ -164,17 +169,23 @@ public final class FarTerrain implements IDhApiWorldGenerator {
     private final class Samples {
         final int originX;
         final int originZ;
-        final double[][] heights = new double[GRID][GRID];
-        @SuppressWarnings("unchecked")
-        final Holder<Biome>[][] biomes = new Holder[GRID][GRID];
+        final int step;
+        final int grid;
+        final double[][] heights;
+        final Holder<Biome>[][] biomes;
 
-        Samples(int originX, int originZ) {
+        @SuppressWarnings("unchecked")
+        Samples(int originX, int originZ, int detail) {
+            this.step = detail == 0 ? NEAR_STEP : FAR_STEP;
+            this.grid = (WIDTH << detail) / step + 1 + MARGIN * 2;
+            this.heights = new double[grid][grid];
+            this.biomes = new Holder[grid][grid];
             this.originX = originX;
             this.originZ = originZ;
-            for (int i = 0; i < GRID; i++) {
-                for (int j = 0; j < GRID; j++) {
-                    int x = originX + (i - MARGIN) * STEP;
-                    int z = originZ + (j - MARGIN) * STEP;
+            for (int i = 0; i < grid; i++) {
+                for (int j = 0; j < grid; j++) {
+                    int x = originX + (i - MARGIN) * step;
+                    int z = originZ + (j - MARGIN) * step;
                     heights[i][j] = surfaceHeight(x, z);
                     biomes[i][j] = biomeAt(x, (int) heights[i][j], z);
                 }
@@ -182,14 +193,14 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         }
 
         private int index(int local) {
-            return Math.max(0, Math.min(GRID - 2, Math.floorDiv(local, STEP) + MARGIN));
+            return Math.max(0, Math.min(grid - 2, Math.floorDiv(local, step) + MARGIN));
         }
 
         int height(int x, int z) {
             int i = index(x - originX);
             int j = index(z - originZ);
-            double fx = (x - originX - (i - MARGIN) * STEP) / (double) STEP;
-            double fz = (z - originZ - (j - MARGIN) * STEP) / (double) STEP;
+            double fx = (x - originX - (i - MARGIN) * step) / (double) step;
+            double fz = (z - originZ - (j - MARGIN) * step) / (double) step;
             double near = heights[i][j] * (1 - fx) + heights[i + 1][j] * fx;
             double far = heights[i][j + 1] * (1 - fx) + heights[i + 1][j + 1] * fx;
             return (int) Math.round(near * (1 - fz) + far * fz);
@@ -198,12 +209,13 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         int slope(int x, int z) {
             int i = index(x - originX);
             int j = index(z - originZ);
+            // 傾斜の判定は4ブロックあたりの高低差なので、間隔に合わせて直す
             return (int) Math.ceil(Math.hypot(heights[i + 1][j] - heights[i][j],
-                    heights[i][j + 1] - heights[i][j]));
+                    heights[i][j + 1] - heights[i][j]) * NEAR_STEP / step);
         }
 
         Holder<Biome> biome(int x, int z) {
-            return biomes[index(x - originX + STEP / 2)][index(z - originZ + STEP / 2)];
+            return biomes[index(x - originX + step / 2)][index(z - originZ + step / 2)];
         }
 
         Tree tree(int x, int z) {
@@ -281,7 +293,7 @@ public final class FarTerrain implements IDhApiWorldGenerator {
     }
 
     private void fill(IDhApiFullDataSource data, int originX, int originZ, int detail) {
-        Samples samples = new Samples(originX, originZ);
+        Samples samples = new Samples(originX, originZ, detail);
         for (int relX = 0; relX < WIDTH; relX++) {
             for (int relZ = 0; relZ < WIDTH; relZ++) {
                 int x = originX + (relX << detail);
@@ -294,7 +306,11 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                         SurfaceMix.gully(random, x, z));
                 Column column = new Column(biomeWrapper(biome));
                 Tree tree = samples.tree(x, z);
-                if (tree != null && tree.top > height) {
+                if (tree != null && tree.top > height && detail > 0) {
+                    // 粗い区画では幹や枝下の隙間が太く見えるので、地面まで葉にする
+                    column.down(tree.top, "air", 15);
+                    column.down(height, tree.type.leaves, 15);
+                } else if (tree != null && tree.top > height) {
                     column.down(tree.top, "air", 15);
                     column.down(Math.max(height, tree.bottom), tree.type.leaves, 15);
                     column.down(height, tree.trunk ? tree.type.log : "air", 10);
@@ -333,7 +349,14 @@ public final class FarTerrain implements IDhApiWorldGenerator {
             fill(data, chunkPosMinX << 4, chunkPosMinZ << 4, detailLevel);
             consumer.accept(data);
             GENERATED.incrementAndGet();
+            if (detailLevel > 0) GENERATED_COARSE.incrementAndGet();
         }, pool);
+    }
+
+    /** 遠い区画は、DH が後で粗くまとめるより、最初から粗く作るほうが速い。 */
+    @Override
+    public byte getLargestDataDetailLevel() {
+        return LARGEST_DETAIL;
     }
 
     @Override

@@ -62,8 +62,9 @@ final class ClientShot {
         }
         // 周りの読み込みと遠景の生成を待ってから撮る
         if (ticks % 400 == 0) {
-            LOGGER.info("CLIENT_SHOT ticks={} fps={} farSections={} shader={} grassSide={}", ticks, mc.getFps(),
-                    FarTerrain.GENERATED.get(), ShaderSetup.inUse(),
+            LOGGER.info("CLIENT_SHOT ticks={} fps={} farSections={} coarse={} shader={} grassSide={}", ticks, mc.getFps(),
+                    FarTerrain.GENERATED.get(),
+                    FarTerrain.GENERATED_COARSE.get(), ShaderSetup.inUse(),
                     ShaderSetup.grassSide());
         }
         if (ticks == 4000) shot(mc, "1_near.png");
