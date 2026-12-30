@@ -58,14 +58,14 @@ vec3 clouds(vec3 color, vec3 dir, vec3 sun) {
     float day = dayAmount(sun);
     float enter = (CLOUD_BOTTOM - cameraPosition.y) / dir.y;
     float leave = (CLOUD_TOP - cameraPosition.y) / dir.y;
-    float stride = min((leave - enter) / 20.0, 90.0);
+    float stride = min((leave - enter) / 32.0, 60.0);
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     float passed = 1.0;
     vec3 sum = vec3(0.0);
     vec3 lit = mix(vec3(0.10, 0.12, 0.18), vec3(1.06, 1.02, 0.96), day);
     vec3 dim = mix(vec3(0.035, 0.045, 0.08), vec3(0.54, 0.62, 0.76), day);
-    for (int i = 0; i < 20; i++) {
-        vec3 p = cameraPosition + dir * (enter + stride * (float(i) + jitter));
+    for (int i = 0; i < 32; i++) {
+        vec3 p = cameraPosition + dir * (enter + stride * (float(i) + 0.2 + 0.6 * jitter));
         float d = cloudDensity(p);
         if (d <= 0.0) continue;
         float blocked = cloudDensity(p + sun * 28.0) + cloudDensity(p + sun * 75.0);
