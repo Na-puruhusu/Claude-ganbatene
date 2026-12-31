@@ -80,7 +80,12 @@ final class ClientShot {
         // 同じ場所をシェーダーなしでも撮って比べる
         if (ticks == 5220) ShaderSetup.setEnabled(false);
         if (ticks == 5900) shot(mc, "4_back_off.png");
-        if (ticks == 5940) {
+        // 葉を目の前に置いて、飾りの板が出ていないかを近くで撮る
+        if (ticks == 5920) {
+            run(server, "execute at @p run fill ^-1 ^-1 ^4 ^1 ^1 ^5 minecraft:oak_leaves[persistent=true]");
+        }
+        if (ticks == 6100) shot(mc, "5_leaves.png");
+        if (ticks == 6140) {
             LOGGER.info("CLIENT_SHOT done");
             mc.stop();
         }
