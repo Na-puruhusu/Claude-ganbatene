@@ -197,10 +197,13 @@ public final class TerrainReport {
         int falseWater = 0;
         int[] floors = new int[600];
         int[] estimates = new int[600];
-        for (int i = 0; i < 200_000 && found < 600; i++) {
-            int x = (i % 450 - 225) * 67 + 11;
-            int z = (i / 450 - 225) * 67 + 5;
+        // 低い川だけを、広い範囲にばらけた地点から集める(高い川はもともと水がない)
+        java.util.Random picker = new java.util.Random(1);
+        for (int i = 0; i < 2_000_000 && found < 600; i++) {
+            int x = picker.nextInt(60_000) - 30_000;
+            int z = picker.nextInt(60_000) - 30_000;
             int estimate = (int) Math.round(far.surfaceHeight(x, z));
+            if (estimate > 76) continue;
             if (!FarTerrain.isRiver(generator.getBiomeSource().getNoiseBiome(x >> 2, 16, z >> 2, random.sampler()))) {
                 continue;
             }
