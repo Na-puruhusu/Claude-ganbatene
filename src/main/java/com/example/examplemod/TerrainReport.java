@@ -93,6 +93,7 @@ public final class TerrainReport {
         } else if (ticks > 1200 && !Pregen.isRunning() && !finished) {
             finished = true;
             reportFarTerrain(server.overworld());
+            reportRivers(server.overworld());
             // 時間のかかる検査は、地形を変えたときだけ
             if (System.getenv("TERRAIN_FULL") != null) {
                 reportWater(server.overworld());
@@ -184,6 +185,46 @@ public final class TerrainReport {
     }
 
     /** 山や丘を実際に生成して、海面より上にある水源を数える。泉を除けば、ほぼ0が正しい。 */
+    /** 川のバイオームで、本物の川底と水面の高さを遠景の見積もりと比べる。 */
+    private static void reportRivers(ServerLevel level) {
+        FarTerrain far = FarTerrain.registered;
+        if (far == null) return;
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
+        RandomState random = level.getChunkSource().randomState();
+        int found = 0;
+        int wet = 0;
+        int covered = 0;
+        int falseWater = 0;
+        int[] floors = new int[600];
+        int[] estimates = new int[600];
+        for (int i = 0; i < 200_000 && found < 600; i++) {
+            int x = (i % 450 - 225) * 67 + 11;
+            int z = (i / 450 - 225) * 67 + 5;
+            int estimate = (int) Math.round(far.surfaceHeight(x, z));
+            if (!FarTerrain.isRiver(generator.getBiomeSource().getNoiseBiome(x >> 2, 16, z >> 2, random.sampler()))) {
+                continue;
+            }
+            int floor = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
+            int surface = generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, random);
+            boolean water = surface > floor;
+            boolean farWater = estimate <= 63 + FarTerrain.RIVER_MARGIN;
+            if (water) wet++;
+            if (water && farWater) covered++;
+            if (!water && farWater) falseWater++;
+            floors[found] = floor;
+            estimates[found] = estimate;
+            found++;
+        }
+        if (found == 0) return;
+        Arrays.sort(floors, 0, found);
+        Arrays.sort(estimates, 0, found);
+        LOGGER.info("TERRAIN_REPORT river points={} real_water={} far_covers={} far_false={}", found, wet, covered,
+                falseWater);
+        LOGGER.info("TERRAIN_REPORT river floor p10={} p50={} p90={} estimate p10={} p50={} p90={}",
+                floors[found / 10], floors[found / 2], floors[found * 9 / 10],
+                estimates[found / 10], estimates[found / 2], estimates[found * 9 / 10]);
+    }
+
     private static void reportWater(ServerLevel level) {
         FarTerrain far = FarTerrain.registered;
         if (far == null) return;

@@ -16,6 +16,9 @@ import com.seibel.distanthorizons.api.objects.data.DhApiTerrainDataPoint;
 import com.seibel.distanthorizons.api.objects.data.IDhApiFullDataSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.SurfaceSystem;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -26,7 +29,9 @@ import net.minecraft.world.level.levelgen.RandomState;
 import org.slf4j.Logger;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -58,11 +63,14 @@ public final class FarTerrain implements IDhApiWorldGenerator {
     /** 隣の区画にある木の枝も描けるよう、外側にも余分に計算する。 */
     private static final int MARGIN = 2;
     private static final int SEA_LEVEL = 63;
+    static final int RIVER_MARGIN = 4;
     /** 木を置くマス目の大きさ(ブロック)。 */
     private static final int TREE_CELL = 6;
 
     /** 検査用に、最後に登録したもの。 */
     static volatile FarTerrain registered;
+
+    private static final Method bandMethod = findBandMethod();
 
     private final ServerLevel level;
     private final IDhApiLevelWrapper wrapper;
@@ -121,9 +129,38 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         return biome.unwrapKey().map(key -> key.location().getPath()).orElse("plains");
     }
 
+    static boolean isRiver(Holder<Biome> biome) {
+        return path(biome).endsWith("river");
+    }
+
+    /** ワールドの種で決まる、本物の地形と同じテラコッタの縞。 */
+    private String band(int x, int y, int z) {
+        if (bandMethod == null) return "terracotta";
+        try {
+            BlockState state = (BlockState) bandMethod.invoke(level.getChunkSource().randomState().surfaceSystem(), x, y, z);
+            return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        } catch (ReflectiveOperationException e) {
+            return "terracotta";
+        }
+    }
+
+    /** 公開されていないので、引数と戻り値の形で探す(名前は実行環境で変わる)。 */
+    private static Method findBandMethod() {
+        for (Method method : SurfaceSystem.class.getDeclaredMethods()) {
+            if (method.getReturnType() == BlockState.class
+                    && Arrays.equals(method.getParameterTypes(), new Class<?>[]{int.class, int.class, int.class})) {
+                method.setAccessible(true);
+                return method;
+            }
+        }
+        LOGGER.warn("テラコッタの縞を取得できません");
+        return null;
+    }
+
     private static String surfaceBlock(Holder<Biome> biome, String name, int x, int y, int z, int slope) {
+        // メサは本物と同じく、低い所は赤い砂、その上は縞模様のテラコッタ
+        if (name.contains("badlands")) return y < 74 ? "red_sand" : "band";
         if (slope > 5) return "stone";
-        if (name.contains("badlands")) return "red_sand";
         if (name.equals("desert") || name.contains("beach")) return "sand";
         if (name.startsWith("stony") || name.contains("gravelly")) return "stone";
         if (biome.value().coldEnoughToSnow(new BlockPos(x, y, z))) return "snow_block";
@@ -277,7 +314,7 @@ public final class FarTerrain implements IDhApiWorldGenerator {
 
     /** 上から順に積むための入れ物。高さは DH の決まりで、世界の底を0とする。 */
     private final class Column {
-        final List<DhApiTerrainDataPoint> points = new ArrayList<>(6);
+        final List<DhApiTerrainDataPoint> points = new ArrayList<>(16);
         final IDhApiBiomeWrapper biome;
         int top = level.getMaxBuildHeight();
 
@@ -302,10 +339,12 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                 int z = originZ + (relZ << detail);
                 int height = samples.height(x, z);
                 Holder<Biome> biome = samples.biome(x, z);
+                // 川は海面すれすれで、見積もりが少し高いと陸になってしまうので水にする
+                if (isRiver(biome) && height <= SEA_LEVEL + RIVER_MARGIN) height = SEA_LEVEL - 3;
                 int slope = samples.slope(x, z);
                 String base = surfaceBlock(biome, path(biome), x, height, z, slope);
-                String surface = SurfaceMix.pick(base, level.getSeed(), x, height, z, slope,
-                        SurfaceMix.gully(random, x, z));
+                String surface = base.equals("band") ? band(x, height - 1, z)
+                        : SurfaceMix.pick(base, level.getSeed(), x, height, z, slope, SurfaceMix.gully(random, x, z));
                 Column column = new Column(biomeWrapper(biome));
                 Tree tree = samples.tree(x, z);
                 if (tree != null && tree.top > height && detail > 0) {
@@ -325,6 +364,12 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                 column.down(height - 1, surface, 15);
                 if (base.equals("stone") && height >= SEA_LEVEL) {
                     strata(column, x, height - 1, z, 15);
+                }
+                if (base.equals("band")) {
+                    // 段差の側面にも縞が見えるようにする
+                    for (int y = height - 2; y >= height - 14; y--) {
+                        column.down(y, band(x, y, z), 15);
+                    }
                 }
                 column.down(level.getMinBuildHeight(), "stone", 0);
                 data.setApiDataPointColumn(relX, relZ, EDhApiWorldGenerationStep.SURFACE, column.points);
