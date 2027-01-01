@@ -7,6 +7,8 @@ import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -26,6 +28,7 @@ public class ExampleMod {
         modEventBus.addListener(this::commonSetup);
         ModContent.register(modEventBus);
         FarTerrain.init();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Lighten.SPEC);
         if (FMLEnvironment.dist.isClient()) {
             if (ModList.get().isLoaded("oculus")) {
                 ShaderSetup.init();
