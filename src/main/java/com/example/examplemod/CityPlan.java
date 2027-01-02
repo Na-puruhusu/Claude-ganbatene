@@ -122,6 +122,8 @@ final class CityPlan {
         private int depth;
         private long building;
         private boolean park;
+        /** 建物の敷地の中か。外側の隣の列は、ツタを垂らすために建物の情報を持つ。 */
+        private boolean foot;
 
         private Column(City city, long seed, int x, int z) {
             this.city = city;
@@ -156,7 +158,10 @@ final class CityPlan {
                 u = bx % 15 - 1;
                 v = bz % 15 - 1;
             }
-            if (u < 0 || v < 0 || u >= width || v >= depth) return;
+            foot = u >= 0 && v >= 0 && u < width && v < depth;
+            boolean besideU = (u == -1 || u == width) && v >= 0 && v < depth;
+            boolean besideV = (v == -1 || v == depth) && u >= 0 && u < width;
+            if (!foot && !besideU && !besideV) return;
             // 中心ほど高い
             double center = 1 - Math.min(1, Math.hypot(startX + 23 - city.x, startZ + 23 - city.z) / city.half);
             floors = Math.min(MAX_FLOORS, 3 + pick(building, 4, 4) + (int) (center * center * pick(building, 16, 18)));
@@ -166,45 +171,84 @@ final class CityPlan {
         String ground() {
             if (mx < 6 || mz < 6) {
                 boolean line = (mx == 3 && mz >= 6 && mz % 4 < 2) || (mz == 3 && mx >= 6 && mx % 4 < 2);
-                if (city.ruined && pick(hash(seed, x, z), 0, 6) == 0) return "gravel";
+                if (city.ruined && overgrown(0)) return pick(hash(seed, x, z), 20, 3) == 0 ? "grass_block" : "moss_block";
                 return line ? "yellow_concrete" : "gray_concrete";
             }
-            if (park) return city.ruined ? "coarse_dirt" : "grass_block";
-            return floors > 0 && inside() ? "polished_andesite" : "smooth_stone";
+            if (park) return city.ruined && overgrown(1) ? "moss_block" : "grass_block";
+            if (foot && inside()) return "polished_andesite";
+            if (city.ruined && overgrown(2)) return pick(hash(seed, x, z), 20, 2) == 0 ? "grass_block" : "moss_block";
+            return "smooth_stone";
         }
 
         private boolean inside() {
-            return u > 0 && v > 0 && u < width - 1 && v < depth - 1;
+            return foot && u > 0 && v > 0 && u < width - 1 && v < depth - 1;
+        }
+
+        /** 苔や草が広がる場所。まだらになるように、大きなかたまりと1ブロックのむらを重ねる。 */
+        private boolean overgrown(int kind) {
+            return pick(hash(seed ^ 11 + kind, Math.floorDiv(x, 5), Math.floorDiv(z, 5)), 0, 5) < 2
+                    && pick(hash(seed ^ 13, x, z), 0, 4) != 0;
         }
 
         /** y >= base のブロック。何もなければ "air"。 */
         String at(int y) {
             int dy = y - city.base + 1;
             if (floors > 0) {
-                String block = building(dy);
+                String block = foot ? building(dy) : city.ruined ? vine(dy) : "air";
                 if (!block.equals("air")) return block;
             }
-            return dy == 1 && city.ruined && rubble() ? debris(hash(seed, z, x)) : "air";
+            return dy == 1 && city.ruined ? litter() : "air";
         }
 
-        private boolean rubble() {
-            // 建物の中の階段と出入口は、がれきでふさがない
-            if (floors > 0 && inside() && (v <= 2 || v >= depth - 3)) return false;
-            return pick(hash(seed ^ 5, x, z), 0, floors > 0 ? 7 : 14) == 0;
+        /** 地面の上のもの。草木が中心で、石はまれ。 */
+        private String litter() {
+            // 建物の中の階段と出入口はふさがない
+            if (inside() && (v <= 2 || v >= depth - 3)) return "air";
+            long h = hash(seed ^ 5, x, z);
+            String ground = ground();
+            if (ground.equals("moss_block") || ground.equals("grass_block")) {
+                return switch (pick(h, 0, 12)) {
+                    case 0, 1, 2 -> "grass";
+                    case 3 -> "fern";
+                    case 4 -> "moss_carpet";
+                    case 5 -> "oak_leaves";
+                    default -> "air";
+                };
+            }
+            if (pick(h, 0, 90) == 0) return "mossy_cobblestone";
+            return inside() && pick(h, 8, 5) == 0 ? "moss_carpet" : "air";
         }
 
-        private static String debris(long h) {
-            return switch (pick(h, 3, 3)) {
-                case 0 -> "cobblestone";
-                case 1 -> "andesite";
-                default -> "gravel";
-            };
+        /** 建物の外壁に沿って下から伸びるツタ。名前の後ろは、壁がある向き。 */
+        private String vine(int dy) {
+            int su = u;
+            int sv = v;
+            String side = su == -1 ? "east" : su == width ? "west" : sv == -1 ? "south" : "north";
+            int along = su == -1 || su == width ? sv : su;
+            long h = hash(building ^ side.hashCode(), along / 3, 0);
+            if (pick(h, 0, 10) >= 7) return "air";
+            int reach = 3 + pick(h, 8, floors * FLOOR) + pick(hash(building ^ side.hashCode(), along, 1), 0, 6);
+            if (dy < 1 || dy > reach) return "air";
+            u = Math.max(0, Math.min(width - 1, su));
+            v = Math.max(0, Math.min(depth - 1, sv));
+            boolean wall = !building(dy).equals("air");
+            u = su;
+            v = sv;
+            return wall && pick(hash(building ^ along, su, dy), 0, 8) != 0 ? "vine_" + side : "air";
         }
 
         /** dy は地面のブロックを0とした高さ。4の倍数が床。 */
         private String building(int dy) {
             int roof = floors * FLOOR;
             if (dy > roof + 1) return "air";
+            // 廃墟の屋上は茂みと苔
+            if (city.ruined && dy == roof + 1 && inside() && !(v <= 2 && u <= 6)) {
+                return switch (pick(hash(building ^ 7, u, v), 0, 8)) {
+                    case 0 -> "oak_leaves";
+                    case 1, 2 -> "moss_carpet";
+                    default -> "air";
+                };
+            }
             if (city.ruined) {
                 // 上の方が崩れる。階段2段ごとにぎざぎざにする
                 int cut = roof * (40 + pick(building, 28, 75)) / 100 + pick(hash(building, u / 3, v / 3), 0, 6);
@@ -224,7 +268,13 @@ final class CityPlan {
                     if (city.ruined && pick(hash(building ^ u * 31L, v, dy), 0, 3) != 0) return "air";
                     return GLASS[pick(building, 44, GLASS.length)];
                 }
-                if (city.ruined && pick(hash(building ^ u, v, dy), 0, 5) == 0) return "cracked_stone_bricks";
+                if (city.ruined) {
+                    // 下の階ほど苔が多い
+                    int moss = pick(hash(building ^ u, v, dy), 0, 8 + dy / 4);
+                    if (moss < 3) return "mossy_stone_bricks";
+                    if (moss == 3) return "moss_block";
+                    if (moss == 4) return "cracked_stone_bricks";
+                }
                 return wall;
             }
             if (dy > roof) return "air";

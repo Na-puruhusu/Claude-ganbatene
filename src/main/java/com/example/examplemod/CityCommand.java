@@ -22,6 +22,10 @@ public final class CityCommand {
     }
 
     static CityPlan.City nearest(ServerLevel level, int x, int z) {
+        return nearest(level, x, z, false);
+    }
+
+    static CityPlan.City nearest(ServerLevel level, int x, int z, boolean ruinedOnly) {
         if (CityPlan.generatorOf(level) == null) return null;
         CityPlan plan = CityPlan.of(level.getChunkSource().randomState());
         int cx = Math.floorDiv(x, CityPlan.CELL);
@@ -31,7 +35,7 @@ public final class CityCommand {
         for (int dx = -SEARCH; dx <= SEARCH; dx++) {
             for (int dz = -SEARCH; dz <= SEARCH; dz++) {
                 CityPlan.City city = plan.cell(level, cx + dx, cz + dz);
-                if (city == null) continue;
+                if (city == null || ruinedOnly && !city.ruined()) continue;
                 double d = Math.hypot(city.x() - x, city.z() - z);
                 if (d < distance) {
                     best = city;

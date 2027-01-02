@@ -9,6 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -83,6 +85,13 @@ public class CityFeature extends Feature<NoneFeatureConfiguration> {
         if (name.startsWith("stairs_")) {
             Direction facing = name.endsWith("east") ? Direction.EAST : Direction.WEST;
             return Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, facing);
+        }
+        if (name.startsWith("vine_")) {
+            Direction face = Direction.byName(name.substring(5));
+            return Blocks.VINE.defaultBlockState().setValue(VineBlock.getPropertyForFace(face), true);
+        }
+        if (name.equals("oak_leaves")) {
+            return Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
         }
         Block block = BuiltInRegistries.BLOCK.get(new ResourceLocation("minecraft", name));
         return block.defaultBlockState();

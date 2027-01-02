@@ -90,9 +90,9 @@ final class ClientShot {
         if (ticks == 6140) {
             ShaderSetup.setEnabled(true);
             server.execute(() -> {
-                city = CityCommand.nearest(server.overworld(), 0, 0);
+                city = CityCommand.nearest(server.overworld(), 0, 0, true);
                 LOGGER.info("CLIENT_SHOT city {}", city);
-                if (city != null) view(server, city.x(), city.base() + 110, city.z() - city.half() - 260, 0, 18);
+                if (city != null) view(server, city.x(), city.base() + 55, city.z() - 90, 0, 35);
             });
         }
         if (ticks == 8000) shot(mc, "6_city.png");
