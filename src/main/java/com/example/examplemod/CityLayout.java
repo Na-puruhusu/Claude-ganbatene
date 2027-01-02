@@ -2,7 +2,9 @@ package com.example.examplemod;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -29,12 +31,18 @@ final class CityLayout {
     private final int[] cells;
     private final List<Lot> lots = new ArrayList<>();
     private final Random random;
+    /** 道の上の物。升の番号ごとの、地面の上から順のブロック名。 */
+    private final Map<Integer, String[]> props = new HashMap<>();
+    /** 置く予定の物。大通りを引いた後で、場所が合うものだけ置く。 */
+    private final List<Prop> pending = new ArrayList<>();
+    private final boolean ruined;
     /** 斜めの大通りの向き(単位ベクトル)と、中心からのずれ。 */
     private final double normalX;
     private final double normalZ;
     private final double offset;
 
-    CityLayout(long seed, int centerX, int centerZ, int half) {
+    CityLayout(long seed, int centerX, int centerZ, int half, boolean ruined) {
+        this.ruined = ruined;
         this.originX = centerX - half;
         this.originZ = centerZ - half;
         this.size = half * 2 + 1;
@@ -47,6 +55,97 @@ final class CityLayout {
         Arrays.fill(cells, SIDEWALK);
         block(0, 0, size, size, 0);
         avenue(half);
+        pending.forEach(this::place);
+    }
+
+    String[] prop(int x, int z) {
+        int i = x - originX;
+        int j = z - originZ;
+        return i < 0 || j < 0 || i >= size || j >= size ? null : props.get(i * size + j);
+    }
+
+    /** 1つの物。cells の各要素は {i, j}。onRoad なら車道、そうでなければ歩道に置く。 */
+    private record Prop(boolean onRoad, List<int[]> cells, List<String[]> columns) {
+    }
+
+    private void place(Prop prop) {
+        for (int[] c : prop.cells()) {
+            if (c[0] < 0 || c[1] < 0 || c[0] >= size || c[1] >= size) return;
+            int value = cells[c[0] * size + c[1]];
+            if (prop.onRoad() ? value != ROAD && value != LINE : value != SIDEWALK) return;
+            if (props.containsKey(c[0] * size + c[1])) return;
+        }
+        for (int k = 0; k < prop.cells().size(); k++) {
+            int[] c = prop.cells().get(k);
+            props.put(c[0] * size + c[1], prop.columns().get(k));
+        }
+    }
+
+    /** 1本の道に、車・電柱・信号を並べる。x, z は道の帯(歩道を含む)の始まり。 */
+    private void furnish(int x, int z, int road, int length, boolean alongX) {
+        // a は道の幅の方向、b は道の進む方向
+        int curbA = WALK - 1;
+        int curbB = WALK + road;
+        int laneRight = WALK + road - (road >= 7 ? 3 : 2);
+        for (int b = 3 + random.nextInt(12); b + 5 < length; b += 9 + random.nextInt(ruined ? 14 : 22)) {
+            boolean right = random.nextBoolean();
+            car(x, z, right ? laneRight : WALK + (road >= 7 ? 1 : 0), b, alongX);
+        }
+        String wire = alongX ? "chain_z" : "chain_x";
+        for (int b = 6; b < length - 2; b += 14) {
+            boolean broken = ruined && random.nextInt(3) == 0;
+            String[] pole = new String[broken ? 2 + random.nextInt(4) : 9];
+            Arrays.fill(pole, "spruce_fence");
+            if (!broken) pole[8] = "spruce_slab";
+            single(x, z, curbA, b, alongX, pole);
+            // 電線はきれいな街だけ
+            if (!ruined && b + 14 < length - 2) {
+                for (int s = 1; s < 14; s++) {
+                    String[] line = new String[8];
+                    line[7] = wire;
+                    single(x, z, curbA, b + s, alongX, line);
+                }
+            }
+        }
+        for (int end = 0; end < 2; end++) {
+            String[] light = new String[7];
+            Arrays.fill(light, 0, 4, "polished_blackstone_wall");
+            light[4] = ruined ? "black_concrete" : "lime_concrete";
+            light[5] = ruined ? "gray_concrete" : "yellow_concrete";
+            light[6] = ruined ? "black_concrete" : "red_concrete";
+            single(x, z, curbB, end == 0 ? 1 : length - 2, alongX, light);
+        }
+    }
+
+    private void single(int x, int z, int a, int b, boolean alongX, String[] column) {
+        pending.add(new Prop(false, List.of(cellAt(x, z, a, b, alongX)), List.<String[]>of(column)));
+    }
+
+    private static int[] cellAt(int x, int z, int a, int b, boolean alongX) {
+        return alongX ? new int[]{x + a, z + b} : new int[]{x + b, z + a};
+    }
+
+    /** 長さ5、幅2の車。 */
+    private void car(int x, int z, int a, int b, boolean alongX) {
+        String[] colors = ruined
+                ? new String[]{"brown_terracotta", "orange_terracotta", "light_gray_terracotta", "cyan_terracotta"}
+                : new String[]{"white_concrete", "red_concrete", "blue_concrete", "light_gray_concrete", "yellow_concrete"};
+        String body = colors[random.nextInt(colors.length)];
+        boolean broken = ruined && random.nextBoolean();
+        boolean mossy = ruined && random.nextInt(3) == 0;
+        List<int[]> positions = new ArrayList<>();
+        List<String[]> columns = new ArrayList<>();
+        for (int side = 0; side < 2; side++) {
+            for (int l = 0; l < 5; l++) {
+                String low = l == 1 || l == 3 ? "black_concrete" : body;
+                String high = l == 1 || l == 3 ? (broken ? null : "black_stained_glass") : l == 2 ? body
+                        : mossy ? "moss_carpet" : null;
+                String top = mossy && l == 2 ? "moss_carpet" : null;
+                positions.add(cellAt(x, z, a + side, b + l, alongX));
+                columns.add(new String[]{low, high, top});
+            }
+        }
+        pending.add(new Prop(true, positions, columns));
     }
 
     int cell(int x, int z) {
@@ -76,6 +175,7 @@ final class CityLayout {
                     set(px, pz, road >= 5 && a == center && b % 4 < 2 ? LINE : ROAD);
                 }
             }
+            furnish(alongX ? x + first : x, alongX ? z : z + first, road, alongX ? depth : width, alongX);
             int rest = longer - first - gap;
             if (alongX) {
                 block(x, z, first, depth, level + 1);

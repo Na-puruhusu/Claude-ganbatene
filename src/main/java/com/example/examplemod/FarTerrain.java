@@ -398,7 +398,9 @@ public final class FarTerrain implements IDhApiWorldGenerator {
             String name = y < base ? plan.ground() : plan.at(y);
             if (name.startsWith("stairs_")) name = "stone_bricks";
             // 細いツタや草は、遠景では描かない
-            if (name.startsWith("vine_") || name.equals("grass") || name.equals("fern") || name.equals("moss_carpet")) {
+            if (name.startsWith("vine_") || name.equals("grass") || name.equals("fern") || name.equals("moss_carpet")
+                    || name.startsWith("chain_") || name.equals("spruce_fence") || name.equals("spruce_slab")
+                    || name.equals("polished_blackstone_wall")) {
                 name = "air";
             }
             if (!name.equals(current)) {

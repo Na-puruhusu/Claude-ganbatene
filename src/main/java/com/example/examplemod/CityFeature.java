@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChainBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.StairBlock;
@@ -89,6 +90,10 @@ public class CityFeature extends Feature<NoneFeatureConfiguration> {
         if (name.startsWith("vine_")) {
             Direction face = Direction.byName(name.substring(5));
             return Blocks.VINE.defaultBlockState().setValue(VineBlock.getPropertyForFace(face), true);
+        }
+        if (name.startsWith("chain_")) {
+            return Blocks.CHAIN.defaultBlockState().setValue(ChainBlock.AXIS,
+                    name.endsWith("x") ? Direction.Axis.X : Direction.Axis.Z);
         }
         if (name.equals("oak_leaves")) {
             return Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);

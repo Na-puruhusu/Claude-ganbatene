@@ -119,6 +119,12 @@ final class CityPlan {
         private long building;
         /** この列の区分。{@link CityLayout} を参照。 */
         private final int cell;
+        /** 車や電柱など。地面の上から順のブロック名。なければ null。 */
+        private final String[] prop;
+        /** 崩れ方。0は崩れない、1は角が崩れる、2は上の階が斜めに崩れる。 */
+        private int collapse;
+        private int cornerU;
+        private int cornerV;
         /** 建物の敷地の中か。外側の隣の列は、ツタを垂らすために建物の情報を持つ。 */
         private boolean foot;
 
@@ -128,6 +134,7 @@ final class CityPlan {
             this.x = x;
             this.z = z;
             this.cell = layout.cell(x, z);
+            this.prop = layout.prop(x, z);
             if (cell < 0) return;
             CityLayout.Lot lot = layout.lot(cell);
             building = hash(seed, lot.x(), lot.z());
@@ -136,9 +143,18 @@ final class CityPlan {
             u = x - lot.x();
             v = z - lot.z();
             foot = u >= 0 && v >= 0 && u < width && v < depth;
+            if (city.ruined) {
+                int kind = pick(building, 20, 10);
+                collapse = kind < 4 ? 1 : kind < 7 ? 2 : 0;
+                // 階段のある角は崩さない
+                int corner = pick(building, 24, 3);
+                cornerU = corner == 2 ? 0 : width - 1;
+                cornerV = corner == 0 ? 0 : depth - 1;
+            }
             boolean besideU = (u == -1 || u == width) && v >= 0 && v < depth;
             boolean besideV = (v == -1 || v == depth) && u >= 0 && u < width;
-            if (!foot && !besideU && !besideV) return;
+            // 建物の外でも、崩れた建物の敷地にはがれきが積もる
+            if (!foot && !besideU && !besideV && collapse == 0) return;
             // 中心ほど高い
             double center = 1 - Math.min(1, Math.hypot(lot.x() + width / 2 - city.x,
                     lot.z() + depth / 2 - city.z) / city.half);
@@ -171,10 +187,51 @@ final class CityPlan {
         String at(int y) {
             int dy = y - city.base + 1;
             if (floors > 0) {
-                String block = foot ? building(dy) : city.ruined ? vine(dy) : "air";
+                String block = foot ? building(dy) : city.ruined && beside() ? vine(dy) : "air";
                 if (!block.equals("air")) return block;
+                if (rubble(dy)) return debris(dy);
+            }
+            if (prop != null) {
+                return dy >= 1 && dy <= prop.length && prop[dy - 1] != null ? prop[dy - 1] : "air";
             }
             return dy == 1 && city.ruined ? litter() : "air";
+        }
+
+        private boolean beside() {
+            return ((u == -1 || u == width) && v >= 0 && v < depth)
+                    || ((v == -1 || v == depth) && u >= 0 && u < width);
+        }
+
+        /** 崩れた所の下のがれきの山。崩れた角(2なら崩れが一番深い辺)に近いほど高い。 */
+        private boolean rubble(int dy) {
+            if (collapse == 0 || dy < 1 || inside() && v <= 2 && u <= 7) return false;
+            int distance = collapse == 1 ? Math.abs(u - cornerU) + Math.abs(v - cornerV) : Math.abs(u - cornerU) + 3;
+            int height = Math.min(7, 2 + floors / 3) - distance / 2 + pick(hash(building ^ 21, u, v), 0, 2);
+            return dy <= height;
+        }
+
+        private String debris(int dy) {
+            return switch (pick(hash(building ^ dy * 77L, u, v), 0, 8)) {
+                case 0, 1 -> "cobblestone";
+                case 2 -> "mossy_cobblestone";
+                case 3 -> "gravel";
+                case 4 -> "moss_block";
+                case 5 -> "andesite";
+                default -> WALLS[pick(building, 36, WALLS.length)];
+            };
+        }
+
+        /** 崩れた後に残る高さ。斜めの平面で切るので、宙に浮く部分ができにくい。 */
+        private int cut(int roof) {
+            if (collapse == 1) {
+                int low = roof * (25 + pick(building, 28, 35)) / 100;
+                return low + (Math.abs(u - cornerU) + Math.abs(v - cornerV)) * (1 + pick(building, 40, 2));
+            }
+            if (collapse == 2) {
+                int low = roof * (50 + pick(building, 28, 25)) / 100;
+                return low + Math.abs(u - cornerU) * 2 / 3;
+            }
+            return roof + 1;
         }
 
         /** 地面の上のもの。草木が中心で、石はまれ。 */
@@ -218,11 +275,7 @@ final class CityPlan {
         private String building(int dy) {
             int roof = floors * FLOOR;
             if (dy > roof + 1) return "air";
-            if (city.ruined) {
-                // 上の方が崩れる。階段2段ごとにぎざぎざにする
-                int cut = roof * (40 + pick(building, 28, 75)) / 100 + pick(hash(building, u / 3, v / 3), 0, 6);
-                if (dy > Math.max(FLOOR, cut)) return "air";
-            }
+            if (collapse != 0 && dy > Math.max(FLOOR, cut(roof))) return "air";
             // 廃墟の屋上は茂みと苔(崩れた建物には置かない)
             if (city.ruined && dy == roof + 1 && inside() && !(v <= 2 && u <= 6)) {
                 return switch (pick(hash(building ^ 7, u, v), 0, 8)) {
@@ -242,7 +295,7 @@ final class CityPlan {
                 int level = dy % FLOOR;
                 boolean pillar = (edgeU && edgeV) || along % 4 == 0 || along == (edgeU ? depth : width) - 1;
                 if (!pillar && level >= 2) {
-                    if (city.ruined && pick(hash(building ^ u * 31L, v, dy), 0, 3) != 0) return "air";
+                    if (city.ruined && pick(hash(building ^ u * 31L, v, dy / FLOOR), 0, 3) != 0) return "air";
                     return GLASS[pick(building, 44, GLASS.length)];
                 }
                 if (city.ruined) {
@@ -270,7 +323,6 @@ final class CityPlan {
                 }
             }
             if (dy % FLOOR != 0) return "air";
-            if (city.ruined && pick(hash(building ^ dy, u / 2, v / 2), 0, 9) == 0 && v > 3) return "air";
             return "smooth_stone";
         }
     }
@@ -278,7 +330,7 @@ final class CityPlan {
     Column column(ServerLevel level, City city, int x, int z) {
         long seed = level.getSeed();
         CityLayout layout = layouts.computeIfAbsent(city,
-                key -> new CityLayout(hash(seed, key.x, key.z), key.x, key.z, key.half));
+                key -> new CityLayout(hash(seed, key.x, key.z), key.x, key.z, key.half, key.ruined));
         return new Column(city, layout, seed, x, z);
     }
 
