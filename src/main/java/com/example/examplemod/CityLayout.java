@@ -98,7 +98,10 @@ final class CityLayout {
         for (int[] c : prop.cells().subList(0, prop.anchors())) {
             if (c[0] < 0 || c[1] < 0 || c[0] >= size || c[1] >= size) return;
             if (!fits(prop.on(), cells[c[0] * size + c[1]])) return;
-            if (props.containsKey(c[0] * size + c[1])) return;
+            // 電線の両端は電柱の升なので、場所の種類だけを見る
+            if (prop.anchors() == 1 || prop.on() == On.ROAD) {
+                if (props.containsKey(c[0] * size + c[1])) return;
+            }
         }
         for (int k = 0; k < prop.cells().size(); k++) {
             int[] c = prop.cells().get(k);
@@ -106,6 +109,7 @@ final class CityLayout {
             int index = c[0] * size + c[1];
             if (k >= prop.anchors() && cells[index] >= 0) continue;
             String[] add = prop.columns().get(k);
+            if (add.length == 0) continue;
             String[] old = props.get(index);
             if (old != null) {
                 String[] merged = Arrays.copyOf(old, Math.max(old.length, add.length));
@@ -139,6 +143,7 @@ final class CityLayout {
             light[4] = ruined ? "black_concrete" : "lime_concrete";
             light[5] = ruined ? "gray_concrete" : "yellow_concrete";
             light[6] = ruined ? "black_concrete" : "red_concrete";
+            if (ruined && random.nextInt(3) != 0) light = Arrays.copyOf(light, 1 + random.nextInt(3));
             single(On.SIDEWALK, x, z, curbB, end == 0 ? 4 : length - 5, alongX, light);
         }
         String wire = alongX ? "chain[axis=z]" : "chain[axis=x]";
@@ -166,10 +171,10 @@ final class CityLayout {
             }
         }
         for (int b = 11; b < length - 6; b += 14) {
-            boolean broken = ruined && random.nextInt(3) == 0;
+            boolean broken = ruined && random.nextInt(3) != 0;
             String[] lamp = broken ? new String[2] : new String[5];
             Arrays.fill(lamp, "polished_blackstone_wall");
-            if (!broken) lamp[4] = ruined ? "black_concrete" : "lantern";
+            if (!broken) lamp[4] = ruined ? "iron_trapdoor" : "lantern";
             single(On.SIDEWALK, x, z, curbB, b, alongX, lamp);
         }
         for (int b = 18; b < length - 6; b += 14) {
@@ -191,19 +196,23 @@ final class CityLayout {
     }
 
     private void tree(On on, int i, int j) {
-        int trunk = 3 + random.nextInt(2);
+        int trunk = 4 + random.nextInt(2);
+        String leaf = "oak_leaves[persistent=true]";
         String[] stem = new String[trunk + 2];
         Arrays.fill(stem, 0, trunk, "oak_log");
-        stem[trunk] = stem[trunk + 1] = "oak_leaves[persistent=true]";
+        stem[trunk] = stem[trunk + 1] = leaf;
         List<int[]> positions = new ArrayList<>(List.of(new int[]{i, j}));
         List<String[]> columns = new ArrayList<>(List.<String[]>of(stem));
-        int r = ruined ? 2 : 1 + random.nextInt(2);
-        for (int di = -r; di <= r; di++) {
-            for (int dj = -r; dj <= r; dj++) {
-                if (di == 0 && dj == 0 || Math.abs(di) == r && Math.abs(dj) == r) continue;
-                String[] leaves = new String[trunk + 1];
-                leaves[trunk - 1] = "oak_leaves[persistent=true]";
-                if (Math.abs(di) + Math.abs(dj) < 2) leaves[trunk] = "oak_leaves[persistent=true]";
+        for (int di = -2; di <= 2; di++) {
+            for (int dj = -2; dj <= 2; dj++) {
+                int distance = Math.abs(di) + Math.abs(dj);
+                if (distance == 0 || distance > 3) continue;
+                String[] leaves = new String[trunk + 2];
+                // 下から、外周の欠けた段、広い段、十字の段、てっぺん
+                if (distance < 3 && random.nextInt(4) != 0) leaves[trunk - 3] = leaf;
+                leaves[trunk - 2] = leaf;
+                if (distance <= 2 && (distance < 2 || Math.abs(di) == 1)) leaves[trunk - 1] = leaf;
+                if (distance == 1) leaves[trunk] = leaf;
                 positions.add(new int[]{i + di, j + dj});
                 columns.add(leaves);
             }
