@@ -92,11 +92,29 @@ final class ClientShot {
             server.execute(() -> {
                 city = CityCommand.nearest(server.overworld(), 0, 0, true);
                 LOGGER.info("CLIENT_SHOT city {}", city);
-                if (city != null) view(server, city.x(), city.base() + 55, city.z() - 90, 0, 35);
+                if (city != null) view(server, city.x(), city.base() + 150, city.z() - 60, 0, 68);
             });
         }
         if (ticks == 8000) shot(mc, "6_city.png");
-        if (ticks == 8020 && city != null) view(server, city.x() + 3.5, city.base() + 2, city.z() - 60, 10, -8);
+        if (ticks == 8020 && city != null) server.execute(() -> {
+            // 南北に続く道路の上に立つ
+            var level = server.overworld();
+            var plan = CityPlan.of(level.getChunkSource().randomState());
+            for (int x = city.x(); x < city.x() + city.half(); x++) {
+                boolean road = true;
+                for (int z = city.z() - 60; z < city.z() - 30 && road; z += 5) {
+                    for (int side = -2; side <= 2 && road; side++) {
+                        String ground = plan.column(level, city, x + side, z).ground();
+                        road = !ground.equals("smooth_stone") && !ground.equals("polished_andesite");
+                    }
+                }
+                if (road) {
+                    view(server, x + 0.5, city.base() + 2, city.z() - 60, 10, -8);
+                    return;
+                }
+            }
+            view(server, city.x(), city.base() + 2, city.z() - 60, 10, -8);
+        });
         if (ticks == 8700) shot(mc, "7_street.png");
         if (ticks == 8740) {
             LOGGER.info("CLIENT_SHOT done");

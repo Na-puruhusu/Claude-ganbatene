@@ -24,8 +24,6 @@ final class CityPlan {
     /** 街の外側で、元の地形になじませる幅。 */
     static final int BLEND = 32;
     static final int FLOOR = 4;
-    /** 道路の中心線の間隔。 */
-    private static final int PITCH = 40;
     private static final int MAX_FLOORS = 20;
     /** 建物の一番高いところ(地面からの高さ)。 */
     static final int MAX_HEIGHT = MAX_FLOORS * FLOOR + 2;
@@ -45,6 +43,7 @@ final class CityPlan {
     private static final Map<RandomState, CityPlan> PLANS = new WeakHashMap<>();
 
     private final Map<Long, Optional<City>> cells = new ConcurrentHashMap<>();
+    private final Map<City, CityLayout> layouts = new ConcurrentHashMap<>();
 
     static synchronized CityPlan of(RandomState random) {
         return PLANS.computeIfAbsent(random, key -> new CityPlan());
@@ -111,9 +110,6 @@ final class CityPlan {
         private final int x;
         private final int z;
         private final long seed;
-        /** 道路の周期の中の位置。 */
-        private final int mx;
-        private final int mz;
         /** 建物がなければ floors は0。以下は建物の中の位置と大きさ。 */
         private int floors;
         private int u;
@@ -121,60 +117,41 @@ final class CityPlan {
         private int width;
         private int depth;
         private long building;
-        private boolean park;
+        /** この列の区分。{@link CityLayout} を参照。 */
+        private final int cell;
         /** 建物の敷地の中か。外側の隣の列は、ツタを垂らすために建物の情報を持つ。 */
         private boolean foot;
 
-        private Column(City city, long seed, int x, int z) {
+        private Column(City city, CityLayout layout, long seed, int x, int z) {
             this.city = city;
             this.seed = seed;
             this.x = x;
             this.z = z;
-            this.mx = Math.floorMod(x - city.x, PITCH);
-            this.mz = Math.floorMod(z - city.z, PITCH);
-            int lotX = Math.floorDiv(x - city.x, PITCH);
-            int lotZ = Math.floorDiv(z - city.z, PITCH);
-            // 区画全体が街の中に入らないものは建てない
-            int startX = city.x + lotX * PITCH;
-            int startZ = city.z + lotZ * PITCH;
-            if (city.outside(startX + 8, startZ + 8) > 0 || city.outside(startX + 37, startZ + 37) > 0) return;
-            if (mx < 8 || mx > 37 || mz < 8 || mz > 37) return;
-            long lot = hash(seed, lotX, lotZ);
-            if (pick(lot, 0, 12) == 0) {
-                park = true;
-                return;
-            }
-            boolean big = pick(lot, 8, 3) == 0;
-            int bx = mx - 8;
-            int bz = mz - 8;
-            building = lot;
-            if (big) {
-                u = bx - 3;
-                v = bz - 3;
-                width = depth = 24;
-            } else {
-                building = hash(lot, bx / 15, bz / 15);
-                width = depth = 12;
-                u = bx % 15 - 1;
-                v = bz % 15 - 1;
-            }
+            this.cell = layout.cell(x, z);
+            if (cell < 0) return;
+            CityLayout.Lot lot = layout.lot(cell);
+            building = hash(seed, lot.x(), lot.z());
+            width = lot.width();
+            depth = lot.depth();
+            u = x - lot.x();
+            v = z - lot.z();
             foot = u >= 0 && v >= 0 && u < width && v < depth;
             boolean besideU = (u == -1 || u == width) && v >= 0 && v < depth;
             boolean besideV = (v == -1 || v == depth) && u >= 0 && u < width;
             if (!foot && !besideU && !besideV) return;
             // 中心ほど高い
-            double center = 1 - Math.min(1, Math.hypot(startX + 23 - city.x, startZ + 23 - city.z) / city.half);
+            double center = 1 - Math.min(1, Math.hypot(lot.x() + width / 2 - city.x,
+                    lot.z() + depth / 2 - city.z) / city.half);
             floors = Math.min(MAX_FLOORS, 3 + pick(building, 4, 4) + (int) (center * center * pick(building, 16, 18)));
         }
 
         /** 地面の一番上(y = base - 1)のブロック。 */
         String ground() {
-            if (mx < 6 || mz < 6) {
-                boolean line = (mx == 3 && mz >= 6 && mz % 4 < 2) || (mz == 3 && mx >= 6 && mx % 4 < 2);
+            if (cell == CityLayout.ROAD || cell == CityLayout.LINE) {
                 if (city.ruined && overgrown(0)) return pick(hash(seed, x, z), 20, 3) == 0 ? "grass_block" : "moss_block";
-                return line ? "yellow_concrete" : "gray_concrete";
+                return cell == CityLayout.LINE ? "yellow_concrete" : "gray_concrete";
             }
-            if (park) return city.ruined && overgrown(1) ? "moss_block" : "grass_block";
+            if (cell == CityLayout.PARK) return city.ruined && overgrown(1) ? "moss_block" : "grass_block";
             if (foot && inside()) return "polished_andesite";
             if (city.ruined && overgrown(2)) return pick(hash(seed, x, z), 20, 2) == 0 ? "grass_block" : "moss_block";
             return "smooth_stone";
@@ -299,7 +276,10 @@ final class CityPlan {
     }
 
     Column column(ServerLevel level, City city, int x, int z) {
-        return new Column(city, level.getSeed(), x, z);
+        long seed = level.getSeed();
+        CityLayout layout = layouts.computeIfAbsent(city,
+                key -> new CityLayout(hash(seed, key.x, key.z), key.x, key.z, key.half));
+        return new Column(city, layout, seed, x, z);
     }
 
     private static long hash(long seed, int x, int z) {
