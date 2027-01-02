@@ -1,0 +1,272 @@
+package com.example.examplemod;
+
+import net.minecraft.core.Holder;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.RandomState;
+
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Optional;
+import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * ビル街の配置と形。ワールドの種と地形の式だけで決まるので、
+ * 本物のチャンク({@link CityFeature})と遠景({@link FarTerrain})が同じ街を作れる。
+ */
+final class CityPlan {
+    /** 街を探すマス目の大きさ。1マスに多くて1つ。 */
+    static final int CELL = 1280;
+    /** 街の外側で、元の地形になじませる幅。 */
+    static final int BLEND = 32;
+    static final int FLOOR = 4;
+    /** 道路の中心線の間隔。 */
+    private static final int PITCH = 40;
+    private static final int MAX_FLOORS = 20;
+    /** 建物の一番高いところ(地面からの高さ)。 */
+    static final int MAX_HEIGHT = MAX_FLOORS * FLOOR + 2;
+    private static final String[] WALLS = {"white_concrete", "light_gray_concrete", "gray_concrete", "bricks",
+            "smooth_stone", "white_terracotta", "cyan_terracotta", "smooth_sandstone"};
+    private static final String[] GLASS = {"glass", "light_blue_stained_glass", "light_gray_stained_glass",
+            "black_stained_glass"};
+
+    /** base は道路の上に立つ高さ。地面の一番上のブロックは base - 1。 */
+    record City(int x, int z, int half, int base, boolean ruined) {
+        /** 街の外周から外へ何ブロックか。中なら0以下。 */
+        int outside(int px, int pz) {
+            return Math.max(Math.abs(px - x), Math.abs(pz - z)) - half;
+        }
+    }
+
+    private static final Map<RandomState, CityPlan> PLANS = new WeakHashMap<>();
+
+    private final Map<Long, Optional<City>> cells = new ConcurrentHashMap<>();
+
+    static synchronized CityPlan of(RandomState random) {
+        return PLANS.computeIfAbsent(random, key -> new CityPlan());
+    }
+
+    /** この地形の地上世界なら生成器を返す。それ以外は null。 */
+    static NoiseBasedChunkGenerator generatorOf(ServerLevel level) {
+        return level.dimension() == Level.OVERWORLD
+                && level.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator generator
+                && generator.stable(NoiseGeneratorSettings.OVERWORLD) ? generator : null;
+    }
+
+    /** この列に関係する街(なじませる帯を含む)。なければ null。 */
+    City cityAt(ServerLevel level, int x, int z) {
+        City city = cell(level, Math.floorDiv(x, CELL), Math.floorDiv(z, CELL));
+        return city != null && city.outside(x, z) <= BLEND ? city : null;
+    }
+
+    City cell(ServerLevel level, int cx, int cz) {
+        long key = (long) cx << 32 | cz & 0xffffffffL;
+        Optional<City> found = cells.get(key);
+        if (found == null) {
+            found = Optional.ofNullable(find(level, cx, cz));
+            cells.putIfAbsent(key, found);
+        }
+        return found.orElse(null);
+    }
+
+    /** マス目の中で、何か所か試して平らな土地を探す。街全体はマス目からはみ出さない。 */
+    private City find(ServerLevel level, int cx, int cz) {
+        NoiseBasedChunkGenerator generator = generatorOf(level);
+        if (generator == null) return null;
+        RandomState random = level.getChunkSource().randomState();
+        for (int attempt = 0; attempt < 12; attempt++) {
+            long h = hash(level.getSeed() ^ 0x43495459L, cx * 31 + attempt, cz);
+            int half = 160 + pick(h, 0, 81);
+            int range = CELL - 2 * (half + BLEND);
+            int x = cx * CELL + half + BLEND + pick(h, 12, range);
+            int z = cz * CELL + half + BLEND + pick(h, 32, range);
+            int[] heights = new int[81];
+            boolean ok = true;
+            for (int i = 0; i < 81 && ok; i++) {
+                int px = x + (i % 9 - 4) * half / 4;
+                int pz = z + (i / 9 - 4) * half / 4;
+                int height = (int) Math.round(FarTerrain.surfaceHeight(level, random, px, pz));
+                heights[i] = height;
+                Holder<Biome> biome = generator.getBiomeSource()
+                        .getNoiseBiome(px >> 2, height >> 2, pz >> 2, random.sampler());
+                String name = FarTerrain.path(biome);
+                ok = height > 65 && !name.contains("ocean") && !name.contains("river") && !name.contains("swamp");
+            }
+            if (!ok) continue;
+            Arrays.sort(heights);
+            // 端の数点の出っ張りは許して、全体がなだらかな場所を選ぶ
+            if (heights[76] - heights[4] > 20) continue;
+            return new City(x, z, half, heights[40], (h >>> 52 & 1) == 0);
+        }
+        return null;
+    }
+
+    /** 1列分の情報。{@link #at} で高さごとのブロックを調べる。 */
+    static final class Column {
+        private final City city;
+        private final int x;
+        private final int z;
+        private final long seed;
+        /** 道路の周期の中の位置。 */
+        private final int mx;
+        private final int mz;
+        /** 建物がなければ floors は0。以下は建物の中の位置と大きさ。 */
+        private int floors;
+        private int u;
+        private int v;
+        private int width;
+        private int depth;
+        private long building;
+        private boolean park;
+
+        private Column(City city, long seed, int x, int z) {
+            this.city = city;
+            this.seed = seed;
+            this.x = x;
+            this.z = z;
+            this.mx = Math.floorMod(x - city.x, PITCH);
+            this.mz = Math.floorMod(z - city.z, PITCH);
+            int lotX = Math.floorDiv(x - city.x, PITCH);
+            int lotZ = Math.floorDiv(z - city.z, PITCH);
+            // 区画全体が街の中に入らないものは建てない
+            int startX = city.x + lotX * PITCH;
+            int startZ = city.z + lotZ * PITCH;
+            if (city.outside(startX + 8, startZ + 8) > 0 || city.outside(startX + 37, startZ + 37) > 0) return;
+            if (mx < 8 || mx > 37 || mz < 8 || mz > 37) return;
+            long lot = hash(seed, lotX, lotZ);
+            if (pick(lot, 0, 12) == 0) {
+                park = true;
+                return;
+            }
+            boolean big = pick(lot, 8, 3) == 0;
+            int bx = mx - 8;
+            int bz = mz - 8;
+            building = lot;
+            if (big) {
+                u = bx - 3;
+                v = bz - 3;
+                width = depth = 24;
+            } else {
+                building = hash(lot, bx / 15, bz / 15);
+                width = depth = 12;
+                u = bx % 15 - 1;
+                v = bz % 15 - 1;
+            }
+            if (u < 0 || v < 0 || u >= width || v >= depth) return;
+            // 中心ほど高い
+            double center = 1 - Math.min(1, Math.hypot(startX + 23 - city.x, startZ + 23 - city.z) / city.half);
+            floors = Math.min(MAX_FLOORS, 3 + pick(building, 4, 4) + (int) (center * center * pick(building, 16, 18)));
+        }
+
+        /** 地面の一番上(y = base - 1)のブロック。 */
+        String ground() {
+            if (mx < 6 || mz < 6) {
+                boolean line = (mx == 3 && mz >= 6 && mz % 4 < 2) || (mz == 3 && mx >= 6 && mx % 4 < 2);
+                if (city.ruined && pick(hash(seed, x, z), 0, 6) == 0) return "gravel";
+                return line ? "yellow_concrete" : "gray_concrete";
+            }
+            if (park) return city.ruined ? "coarse_dirt" : "grass_block";
+            return floors > 0 && inside() ? "polished_andesite" : "smooth_stone";
+        }
+
+        private boolean inside() {
+            return u > 0 && v > 0 && u < width - 1 && v < depth - 1;
+        }
+
+        /** y >= base のブロック。何もなければ "air"。 */
+        String at(int y) {
+            int dy = y - city.base + 1;
+            if (floors > 0) {
+                String block = building(dy);
+                if (!block.equals("air")) return block;
+            }
+            return dy == 1 && city.ruined && rubble() ? debris(hash(seed, z, x)) : "air";
+        }
+
+        private boolean rubble() {
+            // 建物の中の階段と出入口は、がれきでふさがない
+            if (floors > 0 && inside() && (v <= 2 || v >= depth - 3)) return false;
+            return pick(hash(seed ^ 5, x, z), 0, floors > 0 ? 7 : 14) == 0;
+        }
+
+        private static String debris(long h) {
+            return switch (pick(h, 3, 3)) {
+                case 0 -> "cobblestone";
+                case 1 -> "andesite";
+                default -> "gravel";
+            };
+        }
+
+        /** dy は地面のブロックを0とした高さ。4の倍数が床。 */
+        private String building(int dy) {
+            int roof = floors * FLOOR;
+            if (dy > roof + 1) return "air";
+            if (city.ruined) {
+                // 上の方が崩れる。階段2段ごとにぎざぎざにする
+                int cut = roof * (40 + pick(building, 28, 75)) / 100 + pick(hash(building, u / 3, v / 3), 0, 6);
+                if (dy > Math.max(FLOOR, cut)) return "air";
+            }
+            boolean edgeU = u == 0 || u == width - 1;
+            boolean edgeV = v == 0 || v == depth - 1;
+            String wall = WALLS[pick(building, 36, WALLS.length)];
+            if (edgeU || edgeV) {
+                if (dy == roof + 1) return wall;
+                // 出入口(階段と反対の面)
+                if (v == depth - 1 && Math.abs(u * 2 - (width - 1)) <= 1 && (dy == 1 || dy == 2)) return "air";
+                int along = edgeU ? v : u;
+                int level = dy % FLOOR;
+                boolean pillar = (edgeU && edgeV) || along % 4 == 0 || along == (edgeU ? depth : width) - 1;
+                if (!pillar && level >= 2) {
+                    if (city.ruined && pick(hash(building ^ u * 31L, v, dy), 0, 3) != 0) return "air";
+                    return GLASS[pick(building, 44, GLASS.length)];
+                }
+                if (city.ruined && pick(hash(building ^ u, v, dy), 0, 5) == 0) return "cracked_stone_bricks";
+                return wall;
+            }
+            if (dy > roof) return "air";
+            // 折り返し階段。u=1..6、v=1..2 を使う
+            if (u >= 2 && u <= 5 && (v == 1 || v == 2)) {
+                int flight = (dy - 1) / FLOOR;
+                int step = (dy - 1) % FLOOR + 1;
+                boolean even = flight % 2 == 0;
+                if (flight < floors && v == (even ? 1 : 2) && u == (even ? 1 + step : 6 - step)) {
+                    return even ? "stairs_east" : "stairs_west";
+                }
+                // 上の階へ抜ける穴
+                if (dy % FLOOR == 0) {
+                    boolean evenBelow = (dy / FLOOR - 1) % 2 == 0;
+                    if (v == (evenBelow ? 1 : 2) && (evenBelow ? u <= 4 : u >= 3)) return "air";
+                }
+            }
+            if (dy % FLOOR != 0) return "air";
+            if (city.ruined && pick(hash(building ^ dy, u / 2, v / 2), 0, 9) == 0 && v > 3) return "air";
+            return "smooth_stone";
+        }
+    }
+
+    Column column(ServerLevel level, City city, int x, int z) {
+        return new Column(city, level.getSeed(), x, z);
+    }
+
+    private static long hash(long seed, int x, int z) {
+        long h = seed ^ (x * 341873128712L) ^ (z * 132897987541L);
+        h = (h ^ (h >>> 30)) * 0xbf58476d1ce4e5b9L;
+        h = (h ^ (h >>> 27)) * 0x94d049bb133111ebL;
+        return h ^ (h >>> 31);
+    }
+
+    private static int pick(long h, int shift, int bound) {
+        return (int) Math.floorMod(h >>> shift, (long) bound);
+    }
+
+    /** なじませる帯の高さ。outside は街の外周からの距離。 */
+    static int blend(City city, int natural, int outside) {
+        double t = Math.max(0, Math.min(1, outside / (double) BLEND));
+        t = t * t * (3 - 2 * t);
+        return (int) Math.round(city.base + (natural - city.base) * t);
+    }
+}

@@ -45,6 +45,9 @@ public final class ModContent {
     public static final RegistryObject<Feature<NoneFeatureConfiguration>> SMOOTH_SURFACE =
             FEATURES.register("smooth_surface", () -> new SmoothSurfaceFeature(NoneFeatureConfiguration.CODEC));
 
+    public static final RegistryObject<Feature<NoneFeatureConfiguration>> CITY =
+            FEATURES.register("city", () -> new CityFeature(NoneFeatureConfiguration.CODEC));
+
     private static RegistryObject<Block> layer(String name, Block base) {
         // 砂も落下しないよう、素の Block を土台にする
         RegistryObject<Block> block = BLOCKS.register(name, () -> new LayerBlock(

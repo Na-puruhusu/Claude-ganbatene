@@ -107,6 +107,10 @@ public final class FarTerrain implements IDhApiWorldGenerator {
 
     /** 地表の高さ(一番上の固体ブロックの1つ上)を、地形の式から求める。 */
     double surfaceHeight(int x, int z) {
+        return surfaceHeight(level, random, x, z);
+    }
+
+    static double surfaceHeight(ServerLevel level, RandomState random, int x, int z) {
         // depth は「高さによる直線の減少 + 地点ごとの値」。定数は noise_settings の final_density に合わせる
         double depthAtZero = random.router().depth().compute(new DensityFunction.SinglePointContext(x, 0, z));
         double offset = depthAtZero - (1.5 - 64 * 3.0 / 832);
@@ -125,7 +129,7 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         return generator.getBiomeSource().getNoiseBiome(x >> 2, y >> 2, z >> 2, random.sampler());
     }
 
-    private static String path(Holder<Biome> biome) {
+    static String path(Holder<Biome> biome) {
         return biome.unwrapKey().map(key -> key.location().getPath()).orElse("plains");
     }
 
@@ -333,12 +337,22 @@ public final class FarTerrain implements IDhApiWorldGenerator {
 
     private void fill(IDhApiFullDataSource data, int originX, int originZ, int detail) {
         Samples samples = new Samples(originX, originZ, detail);
+        CityPlan plan = CityPlan.of(random);
         for (int relX = 0; relX < WIDTH; relX++) {
             for (int relZ = 0; relZ < WIDTH; relZ++) {
                 int x = originX + (relX << detail);
                 int z = originZ + (relZ << detail);
                 int height = samples.height(x, z);
                 Holder<Biome> biome = samples.biome(x, z);
+                CityPlan.City city = plan.cityAt(level, x, z);
+                if (city != null && city.outside(x, z) <= 0) {
+                    Column column = new Column(biomeWrapper(biome));
+                    city(column, plan.column(level, city, x, z), city.base());
+                    data.setApiDataPointColumn(relX, relZ, EDhApiWorldGenerationStep.SURFACE, column.points);
+                    continue;
+                }
+                // 街の周りの帯は、本物と同じようにならす
+                if (city != null) height = CityPlan.blend(city, height, city.outside(x, z));
                 // 川は海面すれすれで、見積もりが少し高いと陸になってしまうので水にする
                 if (isRiver(biome) && height <= SEA_LEVEL + RIVER_MARGIN) height = SEA_LEVEL - 3;
                 int slope = samples.slope(x, z);
@@ -346,7 +360,7 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                 String surface = base.equals("band") ? band(x, height - 1, z)
                         : SurfaceMix.pick(base, level.getSeed(), x, height, z, slope, SurfaceMix.gully(random, x, z));
                 Column column = new Column(biomeWrapper(biome));
-                Tree tree = samples.tree(x, z);
+                Tree tree = city == null ? samples.tree(x, z) : null;
                 if (tree != null && tree.top > height && detail > 0) {
                     // 粗い区画では幹や枝下の隙間が太く見えるので、地面まで葉にする
                     column.down(tree.top, "air", 15);
@@ -375,6 +389,21 @@ public final class FarTerrain implements IDhApiWorldGenerator {
                 data.setApiDataPointColumn(relX, relZ, EDhApiWorldGenerationStep.SURFACE, column.points);
             }
         }
+    }
+
+    /** 街の1列。同じブロックが続く区間はまとめる。 */
+    private void city(Column column, CityPlan.Column plan, int base) {
+        String current = "air";
+        for (int y = base + CityPlan.MAX_HEIGHT; y >= base - 1; y--) {
+            String name = y < base ? plan.ground() : plan.at(y);
+            if (name.startsWith("stairs_")) name = "stone_bricks";
+            if (!name.equals(current)) {
+                column.down(y + 1, current, current.equals("air") ? 15 : 12);
+                current = name;
+            }
+        }
+        column.down(base - 1, current, 15);
+        column.down(level.getMinBuildHeight(), "stone", 0);
     }
 
     /** 岩場の側面に見える部分の地層。同じ岩が続く区間はまとめる。 */

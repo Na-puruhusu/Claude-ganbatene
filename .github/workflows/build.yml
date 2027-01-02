@@ -53,7 +53,7 @@ jobs:
               && git diff --quiet "$BEFORE" HEAD -- src/main/resources/data \
                   'src/main/java/**/CarveFunction.java' 'src/main/java/**/SmoothSurfaceFeature.java' \
                   'src/main/java/**/SurfaceMix.java' 'src/main/java/**/FarTerrain.java' \
-                  'src/main/java/**/TerrainReport.java'; then
+                  'src/main/java/**/TerrainReport.java' 'src/main/java/**/City*.java'; then
             echo "full checks: skipped"
           else
             echo "full checks: on"

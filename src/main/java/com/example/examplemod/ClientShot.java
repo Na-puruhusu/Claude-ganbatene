@@ -26,6 +26,7 @@ final class ClientShot {
     private static boolean created;
     private static int ticks;
     private static int ground;
+    private static volatile CityPlan.City city;
 
     static void init() {
         MinecraftForge.EVENT_BUS.addListener(ClientShot::onTick);
@@ -85,7 +86,19 @@ final class ClientShot {
             run(server, "execute at @p run setblock ^ ^1 ^3 minecraft:oak_leaves[persistent=true]");
         }
         if (ticks == 6100) shot(mc, "5_leaves.png");
+        // 一番近い街を、上と通りから撮る
         if (ticks == 6140) {
+            ShaderSetup.setEnabled(true);
+            server.execute(() -> {
+                city = CityCommand.nearest(server.overworld(), 0, 0);
+                LOGGER.info("CLIENT_SHOT city {}", city);
+                if (city != null) view(server, city.x(), city.base() + 90, city.z() - city.half() - 40, 0, 25);
+            });
+        }
+        if (ticks == 8000) shot(mc, "6_city.png");
+        if (ticks == 8020 && city != null) view(server, city.x() + 3.5, city.base() + 2, city.z() - 60, 10, -8);
+        if (ticks == 8700) shot(mc, "7_street.png");
+        if (ticks == 8740) {
             LOGGER.info("CLIENT_SHOT done");
             mc.stop();
         }
