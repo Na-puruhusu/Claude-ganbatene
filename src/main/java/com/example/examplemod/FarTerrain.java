@@ -391,18 +391,30 @@ public final class FarTerrain implements IDhApiWorldGenerator {
         }
     }
 
+    /** 街のブロックを遠景用にする。細い物は描かず、階段などは元の素材にする。 */
+    private static String farBlock(String name) {
+        int bracket = name.indexOf('[');
+        if (bracket >= 0) name = name.substring(0, bracket);
+        return switch (name) {
+            case "vine", "grass", "fern", "moss_carpet", "chain", "spruce_fence", "spruce_slab", "dandelion", "poppy",
+                    "azure_bluet", "polished_blackstone_wall", "stone_brick_wall", "iron_bars", "iron_trapdoor",
+                    "lightning_rod", "lantern", "smooth_stone_slab" -> "air";
+            case "brick_stairs" -> "bricks";
+            case "dark_oak_stairs" -> "dark_oak_planks";
+            case "deepslate_tile_stairs" -> "deepslate_tiles";
+            case "spruce_stairs" -> "spruce_planks";
+            case "nether_brick_stairs" -> "nether_bricks";
+            case "stone_brick_stairs" -> "stone_bricks";
+            default -> name;
+        };
+    }
+
     /** 街の1列。同じブロックが続く区間はまとめる。 */
     private void city(Column column, CityPlan.Column plan, int base) {
         String current = "air";
         for (int y = base + CityPlan.MAX_HEIGHT; y >= base - 1; y--) {
             String name = y < base ? plan.ground() : plan.at(y);
-            if (name.startsWith("stairs_")) name = "stone_bricks";
-            // 細いツタや草は、遠景では描かない
-            if (name.startsWith("vine_") || name.equals("grass") || name.equals("fern") || name.equals("moss_carpet")
-                    || name.startsWith("chain_") || name.equals("spruce_fence") || name.equals("spruce_slab")
-                    || name.equals("polished_blackstone_wall")) {
-                name = "air";
-            }
+            name = farBlock(name);
             if (!name.equals(current)) {
                 column.down(y + 1, current, current.equals("air") ? 15 : 12);
                 current = name;

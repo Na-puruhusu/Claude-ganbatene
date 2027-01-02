@@ -1,24 +1,23 @@
 package com.example.examplemod;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.ChainBlock;
-import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.VineBlock;
-import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** チャンクごとに、{@link CityPlan} のとおりに街を作る。自分のチャンクの中だけを書き換える。 */
 public class CityFeature extends Feature<NoneFeatureConfiguration> {
@@ -116,24 +115,17 @@ public class CityFeature extends Feature<NoneFeatureConfiguration> {
         }
     }
 
+    private static final Map<String, BlockState> STATES = new ConcurrentHashMap<>();
+
+    /** "oak_stairs[facing=east]" のような文字列をブロックの状態にする。 */
     private static BlockState state(String name) {
-        if (name.startsWith("stairs_")) {
-            Direction facing = name.endsWith("east") ? Direction.EAST : Direction.WEST;
-            return Blocks.STONE_BRICK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, facing);
-        }
-        if (name.startsWith("vine_")) {
-            Direction face = Direction.byName(name.substring(5));
-            return Blocks.VINE.defaultBlockState().setValue(VineBlock.getPropertyForFace(face), true);
-        }
-        if (name.startsWith("chain_")) {
-            return Blocks.CHAIN.defaultBlockState().setValue(ChainBlock.AXIS,
-                    name.endsWith("x") ? Direction.Axis.X : Direction.Axis.Z);
-        }
-        if (name.equals("oak_leaves")) {
-            return Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
-        }
-        Block block = BuiltInRegistries.BLOCK.get(new ResourceLocation("minecraft", name));
-        return block.defaultBlockState();
+        return STATES.computeIfAbsent(name, key -> {
+            try {
+                return BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), key, false).blockState();
+            } catch (CommandSyntaxException e) {
+                throw new IllegalStateException("街のブロック名が不正: " + key, e);
+            }
+        });
     }
 
     private void set(WorldGenLevel world, BlockPos pos, BlockState state) {

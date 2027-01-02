@@ -86,40 +86,51 @@ final class ClientShot {
             run(server, "execute at @p run setblock ^ ^1 ^3 minecraft:oak_leaves[persistent=true]");
         }
         if (ticks == 6100) shot(mc, "5_leaves.png");
-        // 一番近い街を、上と通りから撮る
+        // 一番近いきれいな街を上と通りから、壊れた街を通りから撮る
         if (ticks == 6140) {
             ShaderSetup.setEnabled(true);
             server.execute(() -> {
-                city = CityCommand.nearest(server.overworld(), 0, 0, true);
+                city = CityCommand.nearest(server.overworld(), 0, 0);
                 LOGGER.info("CLIENT_SHOT city {}", city);
-                if (city != null) view(server, city.x(), city.base() + 150, city.z() - 60, 0, 68);
+                if (city != null) view(server, city.x(), city.base() + 75, city.z() - 110, 0, 32);
             });
         }
         if (ticks == 8000) shot(mc, "6_city.png");
-        if (ticks == 8020 && city != null) server.execute(() -> {
-            // 南北に続く道路の上に立つ
+        if (ticks == 8020) street(server);
+        if (ticks == 8700) shot(mc, "7_street.png");
+        if (ticks == 8720) server.execute(() -> {
+            city = CityCommand.nearest(server.overworld(), 0, 0, true);
+            LOGGER.info("CLIENT_SHOT ruined city {}", city);
+            street(server);
+        });
+        if (ticks == 10100) shot(mc, "8_ruined.png");
+        if (ticks == 10140) {
+            LOGGER.info("CLIENT_SHOT done");
+            mc.stop();
+        }
+    }
+
+    /** 街の南北に続く道路の上に立つ。 */
+    private static void street(MinecraftServer server) {
+        server.execute(() -> {
+            if (city == null) return;
             var level = server.overworld();
             var plan = CityPlan.of(level.getChunkSource().randomState());
             for (int x = city.x(); x < city.x() + city.half(); x++) {
                 boolean road = true;
-                for (int z = city.z() - 60; z < city.z() - 30 && road; z += 5) {
+                for (int z = city.z() - 60; z < city.z() - 20 && road; z += 5) {
                     for (int side = -2; side <= 2 && road; side++) {
                         String ground = plan.column(level, city, x + side, z).ground();
-                        road = !ground.equals("smooth_stone") && !ground.equals("polished_andesite");
+                        road = ground.endsWith("_concrete") || ground.equals("moss_block");
                     }
                 }
                 if (road) {
-                    view(server, x + 0.5, city.base() + 2, city.z() - 60, 10, -8);
+                    view(server, x + 0.5, city.base() + 2, city.z() - 60, 10, -12);
                     return;
                 }
             }
-            view(server, city.x(), city.base() + 2, city.z() - 60, 10, -8);
+            view(server, city.x(), city.base() + 12, city.z() - 60, 10, 0);
         });
-        if (ticks == 8700) shot(mc, "7_street.png");
-        if (ticks == 8740) {
-            LOGGER.info("CLIENT_SHOT done");
-            mc.stop();
-        }
     }
 
     /** 検査では生成が遠くまで届かないので、粗い区画に切り替わる距離を近づける。 */
