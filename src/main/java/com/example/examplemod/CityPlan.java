@@ -241,18 +241,18 @@ final class CityPlan {
         private String building(int dy) {
             int roof = floors * FLOOR;
             if (dy > roof + 1) return "air";
-            // 廃墟の屋上は茂みと苔
+            if (city.ruined) {
+                // 上の方が崩れる。階段2段ごとにぎざぎざにする
+                int cut = roof * (40 + pick(building, 28, 75)) / 100 + pick(hash(building, u / 3, v / 3), 0, 6);
+                if (dy > Math.max(FLOOR, cut)) return "air";
+            }
+            // 廃墟の屋上は茂みと苔(崩れた建物には置かない)
             if (city.ruined && dy == roof + 1 && inside() && !(v <= 2 && u <= 6)) {
                 return switch (pick(hash(building ^ 7, u, v), 0, 8)) {
                     case 0 -> "oak_leaves";
                     case 1, 2 -> "moss_carpet";
                     default -> "air";
                 };
-            }
-            if (city.ruined) {
-                // 上の方が崩れる。階段2段ごとにぎざぎざにする
-                int cut = roof * (40 + pick(building, 28, 75)) / 100 + pick(hash(building, u / 3, v / 3), 0, 6);
-                if (dy > Math.max(FLOOR, cut)) return "air";
             }
             boolean edgeU = u == 0 || u == width - 1;
             boolean edgeV = v == 0 || v == depth - 1;
