@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Block;
@@ -50,7 +51,40 @@ public class CityFeature extends Feature<NoneFeatureConfiguration> {
                 changed = true;
             }
         }
+        // このチャンクで生えた木は周りの8チャンクにはみ出すので、街の中に入った分を消す
+        for (int x = startX - 16; x < startX + 32; x++) {
+            for (int z = startZ - 16; z < startZ + 32; z++) {
+                if (x >= startX && x < startX + 16 && z >= startZ && z < startZ + 16) continue;
+                CityPlan.City city = plan.cityAt(level, x, z);
+                if (city != null && city.outside(x, z) <= 0) {
+                    changed |= trim(world, pos, plan.column(level, city, x, z), city, x, z);
+                }
+            }
+        }
         return changed;
+    }
+
+    /** 街の列から、自然に生えた木や竹を消す。街が置いた茂みやツタは残す。 */
+    private boolean trim(WorldGenLevel world, BlockPos.MutableBlockPos pos, CityPlan.Column column,
+                         CityPlan.City city, int x, int z) {
+        boolean changed = false;
+        int top = world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+        for (int y = top; y >= city.base(); y--) {
+            BlockState state = world.getBlockState(pos.set(x, y, z));
+            if (state.isAir() || !plant(state)) continue;
+            BlockState planned = state(column.at(y));
+            if (planned.getBlock() == state.getBlock()) continue;
+            set(world, pos, Blocks.AIR.defaultBlockState());
+            changed = true;
+        }
+        return changed;
+    }
+
+    private static boolean plant(BlockState state) {
+        return state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(Blocks.VINE)
+                || state.is(Blocks.BAMBOO) || state.is(Blocks.BAMBOO_SAPLING) || state.is(Blocks.COCOA)
+                || state.is(Blocks.BROWN_MUSHROOM_BLOCK) || state.is(Blocks.RED_MUSHROOM_BLOCK)
+                || state.is(Blocks.MUSHROOM_STEM) || state.is(Blocks.MANGROVE_ROOTS);
     }
 
     /** 街の外周の帯。地面の高さを少しずつ元の地形に近づける。 */
