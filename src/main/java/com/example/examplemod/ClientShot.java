@@ -92,7 +92,7 @@ final class ClientShot {
             server.execute(() -> {
                 city = CityCommand.nearest(server.overworld(), 0, 0);
                 LOGGER.info("CLIENT_SHOT city {}", city);
-                if (city != null) view(server, city.x(), city.base() + 90, city.z() - city.half() - 40, 0, 25);
+                if (city != null) view(server, city.x(), city.base() + 110, city.z() - city.half() - 260, 0, 18);
             });
         }
         if (ticks == 8000) shot(mc, "6_city.png");
